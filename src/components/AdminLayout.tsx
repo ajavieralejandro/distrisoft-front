@@ -14,6 +14,7 @@ import {
   ShoppingBag,
   Store,
   User,
+  Wallet,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -50,6 +51,12 @@ export const AdminLayout: React.FC = () => {
       to: '/admin/comercios',
       label: 'Comercios',
       icon: <Store className="w-5 h-5" />,
+      end: false,
+    },
+    {
+      to: '/admin/cuentas-corrientes',
+      label: 'Cuentas Corrientes',
+      icon: <Wallet className="w-5 h-5" />,
       end: false,
     },
     {

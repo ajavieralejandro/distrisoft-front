@@ -1,20 +1,56 @@
-import { apiRequest, getAuthToken } from '@/api/http';
+import { apiRequest, authFetch } from '@/api/http';
 import { getDefaultApiBaseUrl, getDataSourceMode } from '@/config';
 import { generateIdempotencyKey } from '@/lib/crypto';
+import { mockCurrentAccounts } from '@/services/mock-current-account';
 import { mockStore } from '@/services/mock-store';
 import type {
+  AccountingFilterQuery,
   Category,
   Commerce,
   CreateBulkStockPurchasePayload,
   CreateOrderAdminInput,
+  CurrentAccountList,
+  CurrentAccountMovement,
+  CurrentAccountMovementPage,
+  CurrentAccountSummary,
+  AccountMovementKind,
   FinancialSummary,
   MovementItem,
   Order,
   OrderStatus,
   Product,
+  ProductExcelImportSummary,
   StockPurchase,
   StockPurchaseBatch,
 } from '@/types';
+
+/**
+ * Convierte un importe en pesos (ej. "12350", "12350.5" o "12350,50") a centavos enteros,
+ * que es como la API guarda precios y costos.
+ */
+function pesosToCents(value: string | number): number {
+  const raw = String(value).trim().replace(/\s/g, '');
+  const normalized =
+    raw.includes(',') && !raw.includes('.') ? raw.replace(',', '.') : raw.replace(/,/g, '');
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error(`Importe inválido: ${value}`);
+  }
+  return Math.round(parsed * 100);
+}
+
+function buildAccountingSearchParams(query?: AccountingFilterQuery): string {
+  const params = new URLSearchParams();
+  if (query?.date) params.set('date', query.date);
+  if (query?.month) params.set('month', query.month);
+  if (query?.from) params.set('from', query.from);
+  if (query?.to) params.set('to', query.to);
+  if (query?.period) params.set('period', query.period);
+  if (query?.groupBy) params.set('groupBy', query.groupBy);
+  if (query?.type && query.type !== 'ALL') params.set('type', query.type);
+  const str = params.toString();
+  return str ? `?${str}` : '';
+}
 
 function extractAmount(moneyObj: any, fallback = '0.00'): string {
   if (!moneyObj) return fallback;
@@ -27,12 +63,23 @@ function extractAmount(moneyObj: any, fallback = '0.00'): string {
 }
 
 function mapApiProduct(p: any): Product {
+  const categoryIds =
+    Array.isArray(p.categoryIds) && p.categoryIds.length > 0
+      ? p.categoryIds
+      : Array.isArray(p.categories) && p.categories.length > 0
+        ? p.categories.map((c: any) => c.id)
+        : p.categoryId
+          ? [p.categoryId]
+          : [];
+
   return {
     id: p.id,
     sku: p.sku || '',
     name: p.name || '',
     description: p.description || '',
-    categoryId: p.categoryId || '',
+    categoryId: p.categoryId || categoryIds[0] || '',
+    categoryIds,
+    categories: Array.isArray(p.categories) ? p.categories : undefined,
     brand: p.brand || '',
     unit: p.unit || 'UNIT',
     presentation: p.presentation || '',
@@ -63,6 +110,44 @@ function mapApiCommerce(c: any): Commerce {
     balanceAvailable: c.balanceAvailable ?? false,
     branches: Array.isArray(c.branches) ? c.branches : [],
   };
+}
+
+function mapApiAccountSummary(a: any): CurrentAccountSummary {
+  return {
+    commerceId: a.commerceId,
+    tradeName: a.tradeName || '',
+    businessName: a.businessName || '',
+    commerceStatus: a.commerceStatus || 'ACTIVE',
+    balance: extractAmount(a.balance, '0.00'),
+    creditLimit: extractAmount(a.creditLimit, '0.00'),
+    availableCredit: a.availableCredit ? extractAmount(a.availableCredit, '0.00') : null,
+    status: a.status || 'CLEAR',
+    overLimit: Boolean(a.overLimit),
+    lastMovementAt: a.lastMovementAt || null,
+  };
+}
+
+function mapApiAccountMovement(m: any): CurrentAccountMovement {
+  return {
+    id: m.id,
+    commerceId: m.commerceId,
+    date: m.date,
+    kind: m.kind,
+    type: m.type,
+    amount: extractAmount(m.amount, '0.00'),
+    balanceAfter: extractAmount(m.balanceAfter, '0.00'),
+    description: m.description || '',
+    notes: m.notes || null,
+    orderId: m.orderId || null,
+    orderNumber: m.orderNumber || null,
+    method: m.method || null,
+    createdByName: m.createdBy?.displayName || '',
+  };
+}
+
+/** Normaliza un importe en pesos al formato que acepta la API ("12350.50"). */
+function toApiAmount(value: string): string {
+  return (pesosToCents(value) / 100).toFixed(2);
 }
 
 function mapApiOrder(o: any): Order {
@@ -135,6 +220,64 @@ export const services = {
     return Array.isArray(data) ? data : [];
   },
 
+  async createCategory(
+    name: string,
+    productIds?: string[],
+  ): Promise<Category> {
+    const res = await apiRequest<Category>('/categories', {
+      method: 'POST',
+      body: {
+        name: name.trim(),
+        ...(productIds && productIds.length > 0 ? { productIds } : {}),
+      },
+    });
+    return res;
+  },
+
+  async updateCategory(
+    id: string,
+    data: { name?: string; productIds?: string[] },
+  ): Promise<Category> {
+    const res = await apiRequest<Category>(`/categories/${id}`, {
+      method: 'PATCH',
+      body: data,
+    });
+    return res;
+  },
+
+  async addProductsToCategory(
+    categoryId: string,
+    productIds: string[],
+  ): Promise<Category> {
+    const res = await apiRequest<Category>(
+      `/categories/${categoryId}/products`,
+      {
+        method: 'POST',
+        body: { productIds },
+      },
+    );
+    return res;
+  },
+
+  async removeProductFromCategory(
+    categoryId: string,
+    productId: string,
+  ): Promise<Category> {
+    const res = await apiRequest<Category>(
+      `/categories/${categoryId}/products/${productId}`,
+      {
+        method: 'DELETE',
+      },
+    );
+    return res;
+  },
+
+  async deleteCategory(id: string): Promise<void> {
+    await apiRequest(`/categories/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
   // Products
   async listProducts(categoryId?: string, includeInactive = true): Promise<Product[]> {
     if (getDataSourceMode() === 'demo') {
@@ -165,6 +308,7 @@ export const services = {
     name: string;
     description: string;
     categoryId: string;
+    categoryIds?: string[];
     brand: string;
     unit: Product['unit'];
     presentation: string;
@@ -181,21 +325,27 @@ export const services = {
         imageColor: '#0ea5e9',
       });
     }
+    const categoryIds =
+      data.categoryIds && data.categoryIds.length > 0
+        ? data.categoryIds
+        : [data.categoryId];
     const res = await apiRequest<any>('/products', {
       method: 'POST',
       body: {
         sku: data.sku,
         name: data.name,
         description: data.description,
-        categoryId: data.categoryId,
+        categoryId: categoryIds[0] || data.categoryId,
+        categoryIds,
         brand: data.brand,
         unit: data.unit,
         presentation: data.presentation,
-        price: data.price,
-        costPrice: data.costPrice,
+        // La API guarda los importes como enteros en centavos (priceCents / costPriceCents).
+        priceCents: pesosToCents(data.price),
+        costPriceCents: data.costPrice ? pesosToCents(data.costPrice) : undefined,
         availableStock: data.availableStock,
         imageUrl: data.imageUrl || undefined,
-        active: data.active ?? true,
+        // `active` no se envía al crear: la API lo pone en true por defecto.
       },
     });
     return mapApiProduct(res);
@@ -205,9 +355,17 @@ export const services = {
     if (getDataSourceMode() === 'demo') {
       return mockStore.updateProduct(id, data);
     }
+    const { price, costPrice, ...rest } = data;
+    const body: Record<string, unknown> = { ...rest };
+    if (price !== undefined && price !== '') {
+      body.priceCents = pesosToCents(price);
+    }
+    if (costPrice !== undefined && costPrice !== '') {
+      body.costPriceCents = pesosToCents(costPrice);
+    }
     const res = await apiRequest<any>(`/products/${id}`, {
       method: 'PATCH',
-      body: data,
+      body,
     });
     return mapApiProduct(res);
   },
@@ -232,6 +390,72 @@ export const services = {
       body,
     });
     return mapApiProduct(res);
+  },
+
+  async importProductsExcel(file: File): Promise<ProductExcelImportSummary> {
+    const baseUrl = getDefaultApiBaseUrl().replace(/\/+$/, '');
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const res = await authFetch(`${baseUrl}/products/excel/import`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      const msg =
+        data?.message ||
+        (Array.isArray(data?.errors) ? data.errors.join(', ') : null) ||
+        `Error al importar archivo Excel (HTTP ${res.status})`;
+      throw new Error(msg);
+    }
+
+    return data as ProductExcelImportSummary;
+  },
+
+  async exportProductsExcel(): Promise<void> {
+    const baseUrl = getDefaultApiBaseUrl().replace(/\/+$/, '');
+
+    const res = await authFetch(`${baseUrl}/products/excel/export`, {
+      method: 'GET',
+    });
+
+    if (!res.ok) {
+      throw new Error(`Error al exportar catálogo en Excel (HTTP ${res.status})`);
+    }
+
+    const blob = await res.blob();
+    const blobUrl = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = `productos-distrisoft-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(blobUrl);
+  },
+
+  async downloadProductsExcelTemplate(): Promise<void> {
+    const baseUrl = getDefaultApiBaseUrl().replace(/\/+$/, '');
+
+    const res = await authFetch(`${baseUrl}/products/excel/template`, {
+      method: 'GET',
+    });
+
+    if (!res.ok) {
+      throw new Error(`Error al descargar plantilla Excel (HTTP ${res.status})`);
+    }
+
+    const blob = await res.blob();
+    const blobUrl = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = 'plantilla-productos-distrisoft.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(blobUrl);
   },
 
   // Commerces
@@ -403,54 +627,165 @@ export const services = {
     return updated;
   },
 
+  // Cuenta corriente
+  async listCurrentAccounts(filters?: {
+    search?: string;
+    withDebt?: boolean;
+  }): Promise<CurrentAccountList> {
+    if (getDataSourceMode() === 'demo') {
+      return mockCurrentAccounts.list(filters?.search, filters?.withDebt);
+    }
+    const params = new URLSearchParams({ size: '100' });
+    if (filters?.search?.trim()) params.set('search', filters.search.trim());
+    if (filters?.withDebt) params.set('withDebt', 'true');
+    const res = await apiRequest<any>(`/current-accounts?${params.toString()}`);
+    return {
+      items: Array.isArray(res?.items) ? res.items.map(mapApiAccountSummary) : [],
+      totalItems: Number(res?.totalItems ?? 0),
+      totalPages: Number(res?.totalPages ?? 0),
+      totalDebt: extractAmount(res?.totalDebt, '0.00'),
+    };
+  },
+
+  async getCurrentAccount(commerceId: string): Promise<CurrentAccountSummary> {
+    if (getDataSourceMode() === 'demo') {
+      return mockCurrentAccounts.get(commerceId);
+    }
+    const res = await apiRequest<any>(`/current-accounts/${encodeURIComponent(commerceId)}`);
+    return mapApiAccountSummary(res);
+  },
+
+  async listAccountMovements(
+    commerceId: string,
+    query: { page?: number; size?: number; kind?: AccountMovementKind; from?: string; to?: string } = {},
+  ): Promise<CurrentAccountMovementPage> {
+    const page = query.page ?? 0;
+    const size = query.size ?? 20;
+    if (getDataSourceMode() === 'demo') {
+      return mockCurrentAccounts.movements(commerceId, page, size, query.kind);
+    }
+    const params = new URLSearchParams({ page: String(page), size: String(size) });
+    if (query.kind) params.set('type', query.kind);
+    if (query.from) params.set('from', query.from);
+    if (query.to) params.set('to', query.to);
+    const res = await apiRequest<any>(
+      `/current-accounts/${encodeURIComponent(commerceId)}/movements?${params.toString()}`,
+    );
+    return {
+      items: Array.isArray(res?.items) ? res.items.map(mapApiAccountMovement) : [],
+      page: Number(res?.page ?? page),
+      totalItems: Number(res?.totalItems ?? 0),
+      totalPages: Number(res?.totalPages ?? 0),
+    };
+  },
+
+  /** Pago a cuenta: descuenta deuda sin imputarlo a un pedido puntual. */
+  async registerAccountPayment(
+    commerceId: string,
+    data: { amount: string; method: 'CASH' | 'TRANSFER' | 'CARD'; notes?: string },
+  ): Promise<{ movement: CurrentAccountMovement; account: CurrentAccountSummary }> {
+    if (getDataSourceMode() === 'demo') {
+      return mockCurrentAccounts.payment(commerceId, data.amount, data.method, data.notes);
+    }
+    const res = await apiRequest<any>(
+      `/current-accounts/${encodeURIComponent(commerceId)}/payments`,
+      {
+        method: 'POST',
+        headers: { 'Idempotency-Key': generateIdempotencyKey() },
+        body: {
+          amount: toApiAmount(data.amount),
+          method: data.method,
+          ...(data.notes?.trim() ? { notes: data.notes.trim() } : {}),
+        },
+      },
+    );
+    return {
+      movement: mapApiAccountMovement(res.movement),
+      account: mapApiAccountSummary(res.account),
+    };
+  },
+
+  /** Nota de débito (suma deuda) o de crédito (resta deuda). */
+  async registerAccountAdjustment(
+    commerceId: string,
+    data: { amount: string; direction: 'DEBIT' | 'CREDIT'; reason: string },
+  ): Promise<{ movement: CurrentAccountMovement; account: CurrentAccountSummary }> {
+    if (getDataSourceMode() === 'demo') {
+      return mockCurrentAccounts.adjustment(commerceId, data.amount, data.direction, data.reason);
+    }
+    const res = await apiRequest<any>(
+      `/current-accounts/${encodeURIComponent(commerceId)}/adjustments`,
+      {
+        method: 'POST',
+        headers: { 'Idempotency-Key': generateIdempotencyKey() },
+        body: {
+          amount: toApiAmount(data.amount),
+          direction: data.direction,
+          reason: data.reason.trim(),
+        },
+      },
+    );
+    return {
+      movement: mapApiAccountMovement(res.movement),
+      account: mapApiAccountSummary(res.account),
+    };
+  },
+
   // Accounting & Financial
-  async getAccountingSummary(query?: {
-    from?: string;
-    to?: string;
-    period?: string;
-  }): Promise<FinancialSummary> {
+  async getAccountingSummary(
+    query?: AccountingFilterQuery,
+  ): Promise<FinancialSummary> {
     if (getDataSourceMode() === 'demo') {
       const from = query?.from ? new Date(query.from) : undefined;
       const to = query?.to ? new Date(query.to) : undefined;
       return mockStore.getAccountingSummary(from || to ? { from, to } : undefined);
     }
 
-    const params = new URLSearchParams();
-    if (query?.from) params.set('from', query.from);
-    if (query?.to) params.set('to', query.to);
-    if (query?.period) params.set('period', query.period);
-
-    const q = params.toString() ? `?${params.toString()}` : '';
+    const q = buildAccountingSearchParams(query);
     const res = await apiRequest<any>(`/accounting/summary${q}`);
 
     return {
-      period: res.period,
+      period: {
+        from: res.period?.from ?? null,
+        to: res.period?.to ?? null,
+        label: res.period?.label,
+      },
       totalIncomes: extractAmount(res.totalIncomes, '0.00'),
       incomesCount: res.incomesCount || 0,
+      incomesByMethod: res.incomesByMethod
+        ? {
+            CASH: extractAmount(res.incomesByMethod.CASH, '0.00'),
+            TRANSFER: extractAmount(res.incomesByMethod.TRANSFER, '0.00'),
+            CARD: extractAmount(res.incomesByMethod.CARD, '0.00'),
+          }
+        : undefined,
       totalExpenses: extractAmount(res.totalExpenses, '0.00'),
       expensesCount: res.expensesCount || 0,
       netBalance: extractAmount(res.netBalance, '0.00'),
       outstandingReceivables: extractAmount(res.outstandingReceivables, '0.00'),
+      breakdown: Array.isArray(res.breakdown)
+        ? res.breakdown.map((b: any) => ({
+            periodKey: b.periodKey,
+            totalIncomes: extractAmount(b.totalIncomes, '0.00'),
+            incomesCount: Number(b.incomesCount ?? 0),
+            totalExpenses: extractAmount(b.totalExpenses, '0.00'),
+            expensesCount: Number(b.expensesCount ?? 0),
+            netBalance: extractAmount(b.netBalance, '0.00'),
+          }))
+        : [],
     };
   },
 
-  async getAccountingMovements(query?: {
-    from?: string;
-    to?: string;
-    period?: string;
-  }): Promise<MovementItem[]> {
+  async getAccountingMovements(
+    query?: AccountingFilterQuery,
+  ): Promise<MovementItem[]> {
     if (getDataSourceMode() === 'demo') {
       const from = query?.from ? new Date(query.from) : undefined;
       const to = query?.to ? new Date(query.to) : undefined;
       return mockStore.getAccountingMovements(from || to ? { from, to } : undefined);
     }
 
-    const params = new URLSearchParams();
-    if (query?.from) params.set('from', query.from);
-    if (query?.to) params.set('to', query.to);
-    if (query?.period) params.set('period', query.period);
-
-    const q = params.toString() ? `?${params.toString()}` : '';
+    const q = buildAccountingSearchParams(query);
     const res = await apiRequest<any[]>(`/accounting/movements${q}`);
 
     return (Array.isArray(res) ? res : []).map((m: any) => ({
@@ -465,45 +800,31 @@ export const services = {
     }));
   },
 
-  async getStockPurchases(query?: {
-    from?: string;
-    to?: string;
-    period?: string;
-  }): Promise<StockPurchase[]> {
+  async getStockPurchases(
+    query?: AccountingFilterQuery,
+  ): Promise<StockPurchase[]> {
     if (getDataSourceMode() === 'demo') {
       const from = query?.from ? new Date(query.from) : undefined;
       const to = query?.to ? new Date(query.to) : undefined;
       return mockStore.getStockPurchases(from || to ? { from, to } : undefined);
     }
 
-    const params = new URLSearchParams();
-    if (query?.from) params.set('from', query.from);
-    if (query?.to) params.set('to', query.to);
-    if (query?.period) params.set('period', query.period);
-
-    const q = params.toString() ? `?${params.toString()}` : '';
+    const q = buildAccountingSearchParams(query);
     const res = await apiRequest<any[]>(`/accounting/stock-purchases${q}`);
 
     return (Array.isArray(res) ? res : []).map(mapApiStockPurchase);
   },
 
-  async getStockPurchaseBatches(query?: {
-    from?: string;
-    to?: string;
-    period?: string;
-  }): Promise<StockPurchaseBatch[]> {
+  async getStockPurchaseBatches(
+    query?: AccountingFilterQuery,
+  ): Promise<StockPurchaseBatch[]> {
     if (getDataSourceMode() === 'demo') {
       const from = query?.from ? new Date(query.from) : undefined;
       const to = query?.to ? new Date(query.to) : undefined;
       return mockStore.getStockPurchaseBatches(from || to ? { from, to } : undefined);
     }
 
-    const params = new URLSearchParams();
-    if (query?.from) params.set('from', query.from);
-    if (query?.to) params.set('to', query.to);
-    if (query?.period) params.set('period', query.period);
-
-    const q = params.toString() ? `?${params.toString()}` : '';
+    const q = buildAccountingSearchParams(query);
     const res = await apiRequest<any[]>(`/accounting/stock-purchases/batches${q}`);
 
     return (Array.isArray(res) ? res : []).map(mapApiStockPurchaseBatch);
@@ -541,41 +862,65 @@ export const services = {
     return mapApiStockPurchaseBatch(res);
   },
 
-  async downloadBillingPdf(query?: {
-    from?: string;
-    to?: string;
-    period?: string;
-  }): Promise<void> {
+  async downloadBillingPdf(query?: AccountingFilterQuery): Promise<void> {
     if (getDataSourceMode() === 'demo') {
       window.print();
       return;
     }
 
-    const params = new URLSearchParams();
-    if (query?.from) params.set('from', query.from);
-    if (query?.to) params.set('to', query.to);
-    if (query?.period) params.set('period', query.period);
-
-    const q = params.toString() ? `?${params.toString()}` : '';
+    const q = buildAccountingSearchParams(query);
     const baseUrl = getDefaultApiBaseUrl().replace(/\/+$/, '');
-    const token = getAuthToken();
 
-    const res = await fetch(`${baseUrl}/accounting/report/pdf${q}`, {
+    const res = await authFetch(`${baseUrl}/accounting/report/pdf${q}`, {
       method: 'GET',
-      headers: {
-        Authorization: token ? `Bearer ${token}` : '',
-      },
     });
 
     if (!res.ok) {
       throw new Error(`Error al descargar PDF (HTTP ${res.status})`);
     }
 
+    const suffix =
+      query?.date ||
+      query?.month ||
+      (query?.from && query?.to ? `${query.from}_${query.to}` : null) ||
+      query?.period?.toLowerCase() ||
+      new Date().toISOString().slice(0, 7);
+
     const blob = await res.blob();
     const blobUrl = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = blobUrl;
-    a.download = `facturacion-distrisoft-${new Date().toISOString().slice(0, 10)}.pdf`;
+    a.download = `facturacion-distrisoft-${suffix}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(blobUrl);
+  },
+
+  async downloadBillingExcel(query?: AccountingFilterQuery): Promise<void> {
+    const q = buildAccountingSearchParams(query);
+    const baseUrl = getDefaultApiBaseUrl().replace(/\/+$/, '');
+
+    const res = await authFetch(`${baseUrl}/accounting/report/excel${q}`, {
+      method: 'GET',
+    });
+
+    if (!res.ok) {
+      throw new Error(`Error al descargar Excel de facturación (HTTP ${res.status})`);
+    }
+
+    const suffix =
+      query?.date ||
+      query?.month ||
+      (query?.from && query?.to ? `${query.from}_${query.to}` : null) ||
+      query?.period?.toLowerCase() ||
+      new Date().toISOString().slice(0, 7);
+
+    const blob = await res.blob();
+    const blobUrl = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = `facturacion-distrisoft-${suffix}.xlsx`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

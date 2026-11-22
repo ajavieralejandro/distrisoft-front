@@ -20,6 +20,8 @@ export type OrderStatus =
 export type Category = {
   id: string;
   name: string;
+  productIds?: string[];
+  productCount?: number;
 };
 
 export type Product = {
@@ -28,6 +30,8 @@ export type Product = {
   name: string;
   description: string;
   categoryId: string;
+  categoryIds?: string[];
+  categories?: { id: string; name: string }[];
   brand: string;
   unit: ProductUnit;
   presentation: string;
@@ -150,14 +154,55 @@ export type CreateBulkStockPurchasePayload = {
   items: BulkPurchaseItemInput[];
 };
 
-export type FinancialSummary = {
-  period: { from: string | null; to: string | null };
+export type CashflowBreakdownItem = {
+  periodKey: string;
   totalIncomes: string;
   incomesCount: number;
   totalExpenses: string;
   expensesCount: number;
   netBalance: string;
+};
+
+export type IncomesByMethod = {
+  CASH: string;
+  TRANSFER: string;
+  CARD: string;
+};
+
+export type FinancialSummary = {
+  period: { from: string | null; to: string | null; label?: string };
+  totalIncomes: string;
+  incomesCount: number;
+  incomesByMethod?: IncomesByMethod;
+  totalExpenses: string;
+  expensesCount: number;
+  netBalance: string;
   outstandingReceivables: string;
+  breakdown?: CashflowBreakdownItem[];
+};
+
+export type AccountingFilterQuery = {
+  date?: string;
+  month?: string;
+  from?: string;
+  to?: string;
+  period?: string;
+  groupBy?: 'DAY' | 'MONTH';
+  type?: 'INCOME' | 'EXPENSE' | 'ALL';
+};
+
+export type ProductExcelRowError = {
+  rowNumber: number;
+  sku?: string;
+  message: string;
+};
+
+export type ProductExcelImportSummary = {
+  totalProcessed: number;
+  createdCount: number;
+  updatedCount: number;
+  categoriesCreated: number;
+  errors: ProductExcelRowError[];
 };
 
 export type MovementItem = {
@@ -190,4 +235,55 @@ export type SessionUser = {
 export type AuthTokens = {
   accessToken: string;
   refreshToken: string;
+};
+
+// Cuenta corriente
+export type AccountMovementKind = 'SALE' | 'PAYMENT' | 'ADJUSTMENT';
+
+export type AccountStatus = 'DEBT' | 'CLEAR' | 'CREDIT_BALANCE';
+
+export type CurrentAccountSummary = {
+  commerceId: string;
+  tradeName: string;
+  businessName: string;
+  commerceStatus: CommerceStatus;
+  /** > 0 el comercio debe; < 0 saldo a favor. */
+  balance: string;
+  creditLimit: string;
+  /** null cuando el comercio no tiene límite configurado. */
+  availableCredit: string | null;
+  status: AccountStatus;
+  overLimit: boolean;
+  lastMovementAt: string | null;
+};
+
+export type CurrentAccountList = {
+  items: CurrentAccountSummary[];
+  totalItems: number;
+  totalPages: number;
+  totalDebt: string;
+};
+
+export type CurrentAccountMovement = {
+  id: string;
+  commerceId: string;
+  date: string;
+  kind: AccountMovementKind;
+  type: 'DEBIT' | 'CREDIT';
+  /** Importe siempre positivo; el signo lo da type. */
+  amount: string;
+  balanceAfter: string;
+  description: string;
+  notes: string | null;
+  orderId: string | null;
+  orderNumber: string | null;
+  method: PaymentMethod | null;
+  createdByName: string;
+};
+
+export type CurrentAccountMovementPage = {
+  items: CurrentAccountMovement[];
+  page: number;
+  totalItems: number;
+  totalPages: number;
 };

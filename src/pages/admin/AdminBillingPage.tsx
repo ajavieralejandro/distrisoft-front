@@ -68,9 +68,17 @@ function calculateMargin(priceStr: string, costStr?: string) {
 }
 
 export const AdminBillingPage: React.FC = () => {
-  const [period, setPeriod] = useState<'ALL' | 'TODAY' | 'DAYS_7' | 'DAYS_30'>('ALL');
+  const [period, setPeriod] = useState<
+    'THIS_MONTH' | 'TODAY' | 'DAYS_7' | 'DAYS_30' | 'ALL'
+  >('THIS_MONTH');
+  const [specificDate, setSpecificDate] = useState('');
+  const [specificMonth, setSpecificMonth] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [groupBy, setGroupBy] = useState<'DAY' | 'MONTH'>('DAY');
+  const [movementTypeFilter, setMovementTypeFilter] = useState<
+    'ALL' | 'INCOME' | 'EXPENSE'
+  >('ALL');
 
   const [summary, setSummary] = useState<FinancialSummary | null>(null);
   const [movements, setMovements] = useState<MovementItem[]>([]);
@@ -81,11 +89,14 @@ export const AdminBillingPage: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [isPdfDownloading, setIsPdfDownloading] = useState(false);
+  const [isExcelDownloading, setIsExcelDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
 
   // Active tabs
-  const [activeTab, setActiveTab] = useState<'MOVEMENTS' | 'PURCHASES'>('MOVEMENTS');
+  const [activeTab, setActiveTab] = useState<
+    'BREAKDOWN' | 'MOVEMENTS' | 'PURCHASES'
+  >('BREAKDOWN');
   const [purchasesView, setPurchasesView] = useState<'BATCHES' | 'INDIVIDUAL'>('BATCHES');
   const [expandedBatchId, setExpandedBatchId] = useState<string | null>(null);
 
@@ -110,15 +121,26 @@ export const AdminBillingPage: React.FC = () => {
   const [isSubmittingBulk, setIsSubmittingBulk] = useState(false);
   const [bulkError, setBulkError] = useState<string | null>(null);
 
+  const buildActiveQuery = () => {
+    const hasCustomFilter = Boolean(
+      specificDate || specificMonth || fromDate || toDate,
+    );
+    return {
+      date: specificDate || undefined,
+      month: !specificDate && specificMonth ? specificMonth : undefined,
+      from: !specificDate && !specificMonth && fromDate ? fromDate : undefined,
+      to: !specificDate && !specificMonth && toDate ? toDate : undefined,
+      period: hasCustomFilter ? undefined : period,
+      groupBy,
+      type: movementTypeFilter,
+    };
+  };
+
   const loadData = async () => {
     setLoading(true);
     setError(null);
     try {
-      const query = {
-        period: fromDate || toDate ? undefined : period,
-        from: fromDate || undefined,
-        to: toDate || undefined,
-      };
+      const query = buildActiveQuery();
 
       const [sum, movs, purchs, bts, prods, cats] = await Promise.all([
         services.getAccountingSummary(query),
@@ -152,7 +174,15 @@ export const AdminBillingPage: React.FC = () => {
 
   useEffect(() => {
     loadData();
-  }, [period, fromDate, toDate]);
+  }, [
+    period,
+    specificDate,
+    specificMonth,
+    fromDate,
+    toDate,
+    groupBy,
+    movementTypeFilter,
+  ]);
 
   const showNotice = (msg: string) => {
     setSuccessBanner(msg);
@@ -164,15 +194,22 @@ export const AdminBillingPage: React.FC = () => {
   const handleDownloadPdf = async () => {
     setIsPdfDownloading(true);
     try {
-      await services.downloadBillingPdf({
-        period: fromDate || toDate ? undefined : period,
-        from: fromDate || undefined,
-        to: toDate || undefined,
-      });
+      await services.downloadBillingPdf(buildActiveQuery());
     } catch (err: any) {
       alert(err?.message || 'Error al descargar PDF');
     } finally {
       setIsPdfDownloading(false);
+    }
+  };
+
+  const handleDownloadExcel = async () => {
+    setIsExcelDownloading(true);
+    try {
+      await services.downloadBillingExcel(buildActiveQuery());
+    } catch (err: any) {
+      alert(err?.message || 'Error al descargar Excel de facturación');
+    } finally {
+      setIsExcelDownloading(false);
     }
   };
 
@@ -399,6 +436,7 @@ export const AdminBillingPage: React.FC = () => {
   );
 
   const isNetPositive = summary && !summary.netBalance.startsWith('-');
+  const breakdownItems = summary?.breakdown ?? [];
 
   return (
     <div className="space-y-8">
@@ -406,10 +444,10 @@ export const AdminBillingPage: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Módulo de Facturación y Contabilidad
+            Módulo de Facturación y Flujo de Caja
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Ingresos por pedidos cobrados, egresos por compras masivas y balances operativos
+            Desglose por día, mes o período específico: registro exclusivo de pagos que entran contra pagos que salen
           </p>
         </div>
 
@@ -417,15 +455,30 @@ export const AdminBillingPage: React.FC = () => {
           <button
             onClick={loadData}
             className="p-2.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl border border-slate-200/90 shadow-xs cursor-pointer"
-            title="Refrescar datos contables"
+            title="Refrescar datos de facturación"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+
+          <button
+            onClick={handleDownloadExcel}
+            disabled={isExcelDownloading}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            title="Exportar Excel (.xlsx) acotado únicamente al día, mes o período seleccionado"
+          >
+            {isExcelDownloading ? (
+              <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
+            ) : (
+              <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+            )}
+            <span>Exportar Excel</span>
           </button>
 
           <button
             onClick={handleDownloadPdf}
             disabled={isPdfDownloading}
             className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold rounded-xl border border-slate-200/90 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            title="Exportar PDF acotado al período seleccionado"
           >
             {isPdfDownloading ? (
               <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
@@ -464,63 +517,181 @@ export const AdminBillingPage: React.FC = () => {
         </div>
       )}
 
-      {/* Date Filter Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {/* Quick Period Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto text-xs">
-          {[
-            { id: 'ALL', label: 'Todo el Historial' },
-            { id: 'TODAY', label: 'Hoy' },
-            { id: 'DAYS_7', label: 'Últimos 7 días' },
-            { id: 'DAYS_30', label: 'Últimos 30 días' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => {
-                setFromDate('');
-                setToDate('');
-                setPeriod(tab.id as any);
-              }}
-              className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer ${
-                period === tab.id && !fromDate && !toDate
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
+      {/* Date & Period Breakdown Filter Bar */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs space-y-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Quick Period Tabs */}
+          <div className="flex items-center gap-1.5 overflow-x-auto text-xs">
+            {[
+              { id: 'TODAY', label: 'Hoy' },
+              { id: 'DAYS_7', label: 'Últimos 7 días' },
+              { id: 'THIS_MONTH', label: 'Mes Actual' },
+              { id: 'DAYS_30', label: 'Últimos 30 días' },
+              { id: 'ALL', label: 'Todo el Historial' },
+            ].map((tab) => {
+              const isSelected =
+                period === tab.id &&
+                !specificDate &&
+                !specificMonth &&
+                !fromDate &&
+                !toDate;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    setSpecificDate('');
+                    setSpecificMonth('');
+                    setFromDate('');
+                    setToDate('');
+                    setPeriod(tab.id as any);
+                    if (tab.id === 'ALL') {
+                      setGroupBy('MONTH');
+                    } else {
+                      setGroupBy('DAY');
+                    }
+                  }}
+                  className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Grouping & Flow Type Controls */}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-slate-500 font-semibold">Desglosar por:</span>
+            <div className="inline-flex bg-slate-100 p-0.5 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setGroupBy('DAY')}
+                className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                  groupBy === 'DAY'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Día
+              </button>
+              <button
+                type="button"
+                onClick={() => setGroupBy('MONTH')}
+                className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                  groupBy === 'MONTH'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Mes
+              </button>
+            </div>
+
+            <span className="text-slate-400 mx-1">|</span>
+            <span className="text-slate-500 font-semibold">Flujo:</span>
+            <select
+              value={movementTypeFilter}
+              onChange={(e) => setMovementTypeFilter(e.target.value as any)}
+              className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-xs font-bold text-slate-700 focus:outline-none focus:border-teal-500"
             >
-              {tab.label}
-            </button>
-          ))}
+              <option value="ALL">Entradas vs. Salidas</option>
+              <option value="INCOME">Solo Pagos que Entran</option>
+              <option value="EXPENSE">Solo Pagos que Salen</option>
+            </select>
+          </div>
         </div>
 
-        {/* Date Inputs */}
-        <div className="flex items-center gap-2 text-xs">
-          <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
-          <span className="text-slate-500 font-semibold">Desde:</span>
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-            className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-800 focus:outline-none focus:border-teal-500"
-          />
-          <span className="text-slate-500 font-semibold">Hasta:</span>
-          <input
-            type="date"
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-            className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-800 focus:outline-none focus:border-teal-500"
-          />
-          {(fromDate || toDate) && (
-            <button
-              onClick={() => {
-                setFromDate('');
-                setToDate('');
-              }}
-              className="text-slate-400 hover:text-slate-600 p-1"
-              title="Limpiar fechas"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+        {/* Specific Day, Specific Month, and Custom Date Range Inputs */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Specific Day */}
+            <div className="flex items-center gap-1.5">
+              <Calendar className="w-4 h-4 text-teal-600 shrink-0" />
+              <span className="text-slate-600 font-bold">Día puntual:</span>
+              <input
+                type="date"
+                value={specificDate}
+                onChange={(e) => {
+                  setSpecificDate(e.target.value);
+                  setSpecificMonth('');
+                  setFromDate('');
+                  setToDate('');
+                  setGroupBy('DAY');
+                }}
+                className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-800 focus:outline-none focus:border-teal-500"
+              />
+            </div>
+
+            {/* Specific Month */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-600 font-bold">Mes puntual:</span>
+              <input
+                type="month"
+                value={specificMonth}
+                onChange={(e) => {
+                  setSpecificMonth(e.target.value);
+                  setSpecificDate('');
+                  setFromDate('');
+                  setToDate('');
+                  setGroupBy('DAY');
+                }}
+                className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-800 focus:outline-none focus:border-teal-500"
+              />
+            </div>
+
+            {/* Custom Range From / To */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-600 font-bold">Rango Desde:</span>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value);
+                  setSpecificDate('');
+                  setSpecificMonth('');
+                }}
+                className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-800 focus:outline-none focus:border-teal-500"
+              />
+              <span className="text-slate-600 font-bold">Hasta:</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => {
+                  setToDate(e.target.value);
+                  setSpecificDate('');
+                  setSpecificMonth('');
+                }}
+                className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-800 focus:outline-none focus:border-teal-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {summary?.period?.label && (
+              <span className="px-2.5 py-1 bg-teal-50 text-teal-800 border border-teal-200 rounded-lg font-bold">
+                Período activo: {summary.period.label}
+              </span>
+            )}
+            {(specificDate || specificMonth || fromDate || toDate) && (
+              <button
+                onClick={() => {
+                  setSpecificDate('');
+                  setSpecificMonth('');
+                  setFromDate('');
+                  setToDate('');
+                  setPeriod('THIS_MONTH');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold cursor-pointer"
+                title="Volver al mes actual"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Limpiar filtro</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -531,70 +702,114 @@ export const AdminBillingPage: React.FC = () => {
         </div>
       )}
 
-      {/* Financial KPI Cards */}
+      {/* Financial Cashflow KPI Cards (Strictly Pagos que Entran vs Pagos que Salen) */}
       {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard
-            title="Total Ingresos (Cobros)"
-            value={formatMoney(summary.totalIncomes)}
-            subtitle={`${summary.incomesCount} cobros de pedidos registrados`}
-            icon={<ArrowUpRight className="w-6 h-6 text-emerald-600" />}
-            iconBg="bg-emerald-50"
-          />
-          <StatCard
-            title="Total Egresos (Stock)"
-            value={formatMoney(summary.totalExpenses)}
-            subtitle={`${summary.expensesCount} compras de reposición asentadas`}
-            icon={<ArrowDownRight className="w-6 h-6 text-rose-600" />}
-            iconBg="bg-rose-50"
-          />
-          <StatCard
-            title="Resultado Neto"
-            value={formatMoney(summary.netBalance)}
-            subtitle={isNetPositive ? 'Superávit operativo de caja' : 'Déficit operativo temporal'}
-            icon={
-              isNetPositive ? (
-                <TrendingUp className="w-6 h-6 text-emerald-600" />
-              ) : (
-                <TrendingDown className="w-6 h-6 text-rose-600" />
-              )
-            }
-            iconBg={isNetPositive ? 'bg-emerald-50' : 'bg-rose-50'}
-          />
-          <StatCard
-            title="Cuentas por Cobrar"
-            value={formatMoney(summary.outstandingReceivables)}
-            subtitle="Saldo adeudado por clientes"
-            icon={<Receipt className="w-6 h-6 text-amber-600" />}
-            iconBg="bg-amber-50"
-          />
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <StatCard
+              title="Pagos que Entran (Ingresos)"
+              value={formatMoney(summary.totalIncomes)}
+              subtitle={`${summary.incomesCount} ${summary.incomesCount === 1 ? 'pago recibido' : 'pagos recibidos'} en el período`}
+              icon={<ArrowUpRight className="w-5 h-5 text-emerald-600" />}
+              iconBg="bg-emerald-50"
+              accentColor="text-emerald-700"
+            />
+            <StatCard
+              title="Pagos que Salen (Egresos Stock)"
+              value={formatMoney(summary.totalExpenses)}
+              subtitle={`${summary.expensesCount} ${summary.expensesCount === 1 ? 'compra pagada' : 'compras pagadas'} en el período`}
+              icon={<ArrowDownRight className="w-5 h-5 text-rose-600" />}
+              iconBg="bg-rose-50"
+              accentColor="text-rose-700"
+            />
+            <StatCard
+              title="Balance Neto del Período"
+              value={formatMoney(summary.netBalance)}
+              subtitle={
+                isNetPositive
+                  ? 'Superávit (Entradas mayores a Salidas)'
+                  : 'Déficit (Salidas mayores a Entradas)'
+              }
+              icon={
+                isNetPositive ? (
+                  <TrendingUp className="w-5 h-5 text-emerald-600" />
+                ) : (
+                  <TrendingDown className="w-5 h-5 text-rose-600" />
+                )
+              }
+              iconBg={isNetPositive ? 'bg-emerald-50' : 'bg-rose-50'}
+              accentColor={isNetPositive ? 'text-emerald-700' : 'text-rose-700'}
+            />
+          </div>
+
+          {summary.incomesByMethod && (
+            <div className="bg-white px-4 py-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
+              <span className="font-bold text-slate-600 uppercase tracking-wider text-[11px]">
+                Desglose de Pagos que Entran por Medio de Pago:
+              </span>
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span className="text-slate-500 font-medium">Efectivo:</span>
+                  <span className="font-black text-slate-900 tabular-nums">
+                    {formatMoney(summary.incomesByMethod.CASH)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-teal-500" />
+                  <span className="text-slate-500 font-medium">Transferencia:</span>
+                  <span className="font-black text-slate-900 tabular-nums">
+                    {formatMoney(summary.incomesByMethod.TRANSFER)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                  <span className="text-slate-500 font-medium">Tarjeta:</span>
+                  <span className="font-black text-slate-900 tabular-nums">
+                    {formatMoney(summary.incomesByMethod.CARD)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* Sub-tabs Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-2">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 overflow-x-auto">
+          <button
+            onClick={() => setActiveTab('BREAKDOWN')}
+            className={`flex items-center gap-2 pb-2 text-sm font-bold border-b-2 whitespace-nowrap transition-all cursor-pointer ${
+              activeTab === 'BREAKDOWN'
+                ? 'border-teal-600 text-teal-700'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Calendar className="w-4 h-4" />
+            Desglose por {groupBy === 'MONTH' ? 'Mes' : 'Día'} ({breakdownItems.length})
+          </button>
           <button
             onClick={() => setActiveTab('MOVEMENTS')}
-            className={`flex items-center gap-2 pb-2 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+            className={`flex items-center gap-2 pb-2 text-sm font-bold border-b-2 whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'MOVEMENTS'
                 ? 'border-teal-600 text-teal-700'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             <FileText className="w-4 h-4" />
-            Movimientos Contables ({movements.length})
+            Pagos que Entran y Salen ({movements.length})
           </button>
           <button
             onClick={() => setActiveTab('PURCHASES')}
-            className={`flex items-center gap-2 pb-2 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+            className={`flex items-center gap-2 pb-2 text-sm font-bold border-b-2 whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'PURCHASES'
                 ? 'border-teal-600 text-teal-700'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             <Boxes className="w-4 h-4" />
-            Compras de Stock ({purchases.length})
+            Detalle Compras de Stock ({purchases.length})
           </button>
         </div>
 
@@ -626,8 +841,78 @@ export const AdminBillingPage: React.FC = () => {
         )}
       </div>
 
-      {/* Content: Movements vs Purchases (Batches or Individual) */}
-      {activeTab === 'MOVEMENTS' ? (
+      {/* Content: Breakdown vs Movements vs Purchases */}
+      {activeTab === 'BREAKDOWN' ? (
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+          {loading ? (
+            <div className="py-20 text-center">
+              <Loader2 className="w-8 h-8 text-teal-600 animate-spin mx-auto mb-3" />
+              <p className="text-sm text-slate-500">Calculando desglose del período...</p>
+            </div>
+          ) : breakdownItems.length === 0 ? (
+            <div className="py-20 text-center px-4">
+              <Calendar className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+              <h3 className="text-base font-bold text-slate-700">
+                Sin pagos registrados en este período
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                Seleccioná otro día, mes o rango de fechas para consultar su desglose.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50/70 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="py-3 px-4">
+                      {groupBy === 'MONTH' ? 'Mes (YYYY-MM)' : 'Fecha (YYYY-MM-DD)'}
+                    </th>
+                    <th className="py-3 px-4 text-center">Cant. Entradas</th>
+                    <th className="py-3 px-4 text-right">Pagos que Entran</th>
+                    <th className="py-3 px-4 text-center">Cant. Salidas</th>
+                    <th className="py-3 px-4 text-right">Pagos que Salen</th>
+                    <th className="py-3 px-4 text-right">Balance Neto</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {breakdownItems.map((b) => {
+                    const rowPositive = !b.netBalance.startsWith('-');
+                    return (
+                      <tr
+                        key={b.periodKey}
+                        className="hover:bg-slate-50/80 transition-colors"
+                      >
+                        <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
+                          {b.periodKey}
+                        </td>
+                        <td className="py-3.5 px-4 text-center text-slate-600 font-semibold">
+                          {b.incomesCount}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-black text-emerald-700 tabular-nums">
+                          +{formatMoney(b.totalIncomes)}
+                        </td>
+                        <td className="py-3.5 px-4 text-center text-slate-600 font-semibold">
+                          {b.expensesCount}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-black text-rose-700 tabular-nums">
+                          -{formatMoney(b.totalExpenses)}
+                        </td>
+                        <td
+                          className={`py-3.5 px-4 text-right font-black text-sm tabular-nums ${
+                            rowPositive ? 'text-emerald-700' : 'text-rose-700'
+                          }`}
+                        >
+                          {formatMoney(b.netBalance)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : activeTab === 'MOVEMENTS' ? (
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
           {loading ? (
             <div className="py-20 text-center">

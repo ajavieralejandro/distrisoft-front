@@ -138,137 +138,140 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      {/* Financial KPI Cards Row (3 spacious columns so large amounts breathe) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <StatCard
           title="Importe Total"
           value={formatMoney(stats.orderAmount)}
-          subtitle={`${stats.orderCount} pedidos en el período`}
-          icon={<ShoppingBag className="w-6 h-6 text-teal-600" />}
+          subtitle={`${stats.orderCount} ${stats.orderCount === 1 ? 'pedido' : 'pedidos'} en el período`}
+          icon={<ShoppingBag className="w-5 h-5 text-teal-600" />}
           iconBg="bg-teal-50"
         />
         <StatCard
           title="Cobrado"
           value={formatMoney(stats.collectedAmount)}
           subtitle="Cobros efectivamente ingresados"
-          icon={<Banknote className="w-6 h-6 text-emerald-600" />}
+          icon={<Banknote className="w-5 h-5 text-emerald-600" />}
           iconBg="bg-emerald-50"
+          accentColor="text-emerald-700"
         />
         <StatCard
           title="Pendiente de Cobro"
           value={formatMoney(stats.outstandingAmount)}
           subtitle="Saldo pendiente de clientes"
-          icon={<CircleDollarSign className="w-6 h-6 text-amber-600" />}
+          icon={<CircleDollarSign className="w-5 h-5 text-amber-600" />}
           iconBg="bg-amber-50"
+          accentColor="text-amber-700"
         />
+      </div>
+
+      {/* Operational & Stock Health Cards Row (4 balanced columns) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Pedidos Activos"
           value={String(stats.orderCount)}
           subtitle="Excluye pedidos cancelados"
-          icon={<Layers className="w-6 h-6 text-indigo-600" />}
+          icon={<Layers className="w-5 h-5 text-indigo-600" />}
           iconBg="bg-indigo-50"
         />
         <StatCard
           title="Ticket Promedio"
           value={stats.averageTicket ? formatMoney(stats.averageTicket) : '—'}
           subtitle="Promedio por pedido"
-          icon={<Receipt className="w-6 h-6 text-violet-600" />}
+          icon={<Receipt className="w-5 h-5 text-violet-600" />}
           iconBg="bg-violet-50"
         />
-      </div>
 
-      {/* Stock Health & Warnings Section */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Exhausted Stock Card */}
         <div
-          className={`p-5 rounded-2xl border transition-all ${
+          className={`p-5 rounded-2xl border transition-all flex flex-col justify-between gap-3 min-w-0 overflow-hidden ${
             stats.exhaustedCount > 0
               ? 'bg-rose-50/80 border-rose-200'
-              : 'bg-white border-slate-200/80'
+              : 'bg-white border-slate-200/80 shadow-xs'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div
-                className={`p-2.5 rounded-xl ${
-                  stats.exhaustedCount > 0
-                    ? 'bg-rose-100 text-rose-700'
-                    : 'bg-slate-100 text-slate-500'
-                }`}
-              >
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-slate-900">Productos Agotados</h4>
-                <p className="text-xs text-slate-500">Stock en 0 unidades</p>
-              </div>
-            </div>
-            <span
-              className={`text-2xl font-black ${
-                stats.exhaustedCount > 0 ? 'text-rose-700' : 'text-slate-400'
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+              Productos Agotados
+            </p>
+            <div
+              className={`p-2.5 rounded-xl shrink-0 ${
+                stats.exhaustedCount > 0
+                  ? 'bg-rose-100 text-rose-700'
+                  : 'bg-slate-100 text-slate-500'
               }`}
             >
-              {stats.exhaustedCount}
-            </span>
-          </div>
-          {stats.exhaustedCount > 0 && (
-            <div className="mt-4 pt-3 border-t border-rose-200/60 flex items-center justify-between">
-              <span className="text-xs text-rose-800 font-medium">
-                Requiere reposición urgente para no rechazar pedidos
-              </span>
-              <Link
-                to="/admin/productos"
-                className="text-xs font-bold text-rose-700 hover:text-rose-900 inline-flex items-center gap-1"
-              >
-                Gestionar Stock <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+              <AlertTriangle className="w-5 h-5" />
             </div>
-          )}
+          </div>
+          <div>
+            <div className="flex items-baseline justify-between gap-2">
+              <span
+                className={`text-xl sm:text-2xl font-black tabular-nums ${
+                  stats.exhaustedCount > 0 ? 'text-rose-700' : 'text-slate-400'
+                }`}
+              >
+                {stats.exhaustedCount}
+              </span>
+              {stats.exhaustedCount > 0 && (
+                <Link
+                  to="/admin/productos"
+                  className="text-xs font-bold text-rose-700 hover:text-rose-900 inline-flex items-center gap-1 shrink-0"
+                >
+                  Reponer <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 mt-1.5 font-medium truncate">
+              Stock en 0 unidades
+            </p>
+          </div>
         </div>
 
+        {/* Low Stock Card */}
         <div
-          className={`p-5 rounded-2xl border transition-all ${
+          className={`p-5 rounded-2xl border transition-all flex flex-col justify-between gap-3 min-w-0 overflow-hidden ${
             stats.lowStockCount > 0
               ? 'bg-amber-50/80 border-amber-200'
-              : 'bg-white border-slate-200/80'
+              : 'bg-white border-slate-200/80 shadow-xs'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div
-                className={`p-2.5 rounded-xl ${
-                  stats.lowStockCount > 0
-                    ? 'bg-amber-100 text-amber-700'
-                    : 'bg-slate-100 text-slate-500'
-                }`}
-              >
-                <Boxes className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-slate-900">Productos con Stock Bajo</h4>
-                <p className="text-xs text-slate-500">Por debajo del umbral mínimo de seguridad</p>
-              </div>
-            </div>
-            <span
-              className={`text-2xl font-black ${
-                stats.lowStockCount > 0 ? 'text-amber-700' : 'text-slate-400'
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+              Productos Stock Bajo
+            </p>
+            <div
+              className={`p-2.5 rounded-xl shrink-0 ${
+                stats.lowStockCount > 0
+                  ? 'bg-amber-100 text-amber-700'
+                  : 'bg-slate-100 text-slate-500'
               }`}
             >
-              {stats.lowStockCount}
-            </span>
-          </div>
-          {stats.lowStockCount > 0 && (
-            <div className="mt-4 pt-3 border-t border-amber-200/60 flex items-center justify-between">
-              <span className="text-xs text-amber-800 font-medium">
-                Próximos a quebrar stock
-              </span>
-              <Link
-                to="/admin/productos"
-                className="text-xs font-bold text-amber-700 hover:text-amber-900 inline-flex items-center gap-1"
-              >
-                Ver Lista de Reposición <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+              <Boxes className="w-5 h-5" />
             </div>
-          )}
+          </div>
+          <div>
+            <div className="flex items-baseline justify-between gap-2">
+              <span
+                className={`text-xl sm:text-2xl font-black tabular-nums ${
+                  stats.lowStockCount > 0 ? 'text-amber-700' : 'text-slate-400'
+                }`}
+              >
+                {stats.lowStockCount}
+              </span>
+              {stats.lowStockCount > 0 && (
+                <Link
+                  to="/admin/productos"
+                  className="text-xs font-bold text-amber-700 hover:text-amber-900 inline-flex items-center gap-1 shrink-0"
+                >
+                  Ver Lista <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 mt-1.5 font-medium truncate">
+              Debajo del mínimo de seguridad
+            </p>
+          </div>
         </div>
       </div>
 

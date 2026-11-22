@@ -48,6 +48,132 @@ export function clearAuthTokens() {
   } catch {}
 }
 
+export function getRefreshToken(): string | null {
+  try {
+    const token = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+    if (!token || token === 'undefined' || token === 'null' || token.trim() === '') return null;
+    return token.trim();
+  } catch {
+    return null;
+  }
+}
+
+/** Evento que avisa a la app (AuthContext) que la sesión terminó y no se pudo renovar. */
+export const SESSION_EXPIRED_EVENT = 'distrisoft:session-expired';
+
+function expireSession() {
+  clearAuthTokens();
+  try {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  } catch {}
+}
+
+function isAuthEndpoint(url: string): boolean {
+  return /\/auth\/(login|refresh)(\?|$)/.test(url);
+}
+
+function isRealToken(token: string | null): token is string {
+  return Boolean(token) && !token!.startsWith('demo-');
+}
+
+/** Segundos que le quedan al access token (JWT), o null si no se puede leer. */
+function secondsUntilExpiry(token: string): number | null {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+    const exp = JSON.parse(json)?.exp;
+    if (typeof exp !== 'number') return null;
+    return exp - Math.floor(Date.now() / 1000);
+  } catch {
+    return null;
+  }
+}
+
+let refreshInFlight: Promise<string | null> | null = null;
+
+/**
+ * Pide un access token nuevo usando el refresh token guardado.
+ * Si varias peticiones lo necesitan al mismo tiempo, comparten una sola llamada.
+ * Devuelve el nuevo access token o null si la sesión no se pudo renovar.
+ */
+export function refreshAccessToken(): Promise<string | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = doRefresh().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
+async function doRefresh(): Promise<string | null> {
+  const refreshToken = getRefreshToken();
+  if (!isRealToken(refreshToken)) return null;
+
+  try {
+    const res = await fetch(buildApiUrl('/auth/refresh'), {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+
+    if (!res.ok) {
+      // Otra pestaña pudo haber renovado la sesión justo antes (el refresh token rota).
+      const current = getRefreshToken();
+      if (current && current !== refreshToken) {
+        return getAuthToken();
+      }
+      return null;
+    }
+
+    const data = await res.json().catch(() => null);
+    const accessToken: string | undefined = data?.accessToken ?? data?.tokens?.accessToken;
+    const nextRefresh: string | undefined = data?.refreshToken ?? data?.tokens?.refreshToken;
+    if (!accessToken) return null;
+
+    setAuthTokens(accessToken, nextRefresh);
+    return accessToken;
+  } catch {
+    // Error de red: no cerramos la sesión, devolvemos el token actual para que la petición siga.
+    return getAuthToken();
+  }
+}
+
+/**
+ * fetch con autenticación: agrega el Bearer token, lo renueva antes de que venza
+ * y, si la API responde 401, renueva la sesión y reintenta una vez.
+ */
+export async function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  const explicitAuth = headers.has('Authorization');
+  const skipRefresh = explicitAuth || isAuthEndpoint(url);
+
+  let token = getAuthToken();
+  if (!skipRefresh && isRealToken(token)) {
+    const remaining = secondsUntilExpiry(token);
+    if (remaining !== null && remaining < 60) {
+      token = (await refreshAccessToken()) ?? token;
+    }
+  }
+  if (token && !explicitAuth) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const res = await fetch(url, { ...init, headers });
+  if (res.status !== 401 || skipRefresh || !isRealToken(token)) {
+    return res;
+  }
+
+  const renewed = await refreshAccessToken();
+  if (!renewed || renewed === token) {
+    if (!renewed) expireSession();
+    return res;
+  }
+
+  headers.set('Authorization', `Bearer ${renewed}`);
+  return fetch(url, { ...init, headers });
+}
+
 /**
  * Normaliza y construye la URL absoluta del endpoint API.
  * Evita duplicar `/api` si ya está presente en la base o en la ruta.
@@ -83,11 +209,6 @@ export async function apiRequest<T>(
     ...options.headers,
   };
 
-  const token = getAuthToken();
-  if (token && !headers['Authorization']) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
   let bodyContent: string | undefined;
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -95,7 +216,7 @@ export async function apiRequest<T>(
   }
 
   try {
-    const res = await fetch(url, {
+    const res = await authFetch(url, {
       method: options.method || 'GET',
       headers,
       body: bodyContent,
@@ -110,10 +231,7 @@ export async function apiRequest<T>(
     const data = isJson ? await res.json() : await res.text();
 
     if (!res.ok) {
-      if (res.status === 401) {
-        clearAuthTokens();
-      }
-
+      // Los 401 ya los manejó authFetch: intentó renovar la sesión y, si no pudo, la cerró.
       const message =
         typeof data === 'object' && data !== null && 'message' in data
           ? Array.isArray((data as any).message)

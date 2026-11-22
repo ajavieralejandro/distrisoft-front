@@ -16,11 +16,14 @@ import {
   ShoppingBag,
   Store,
   Tag,
+  Wallet,
   X,
 } from 'lucide-react';
 import { CommerceStatusBadge } from '@/components/Badge';
 import { Modal } from '@/components/Modal';
 import { AdminCreateOrderModal } from '@/components/AdminCreateOrderModal';
+import { CurrentAccountModal } from '@/components/CurrentAccountModal';
+import { balanceColor } from '@/lib/account';
 import { formatMoney } from '@/lib/money';
 import { services } from '@/services';
 import type { Commerce } from '@/types';
@@ -36,6 +39,7 @@ export const AdminCommercesPage: React.FC = () => {
   const [editingCommerce, setEditingCommerce] = useState<Commerce | null>(null);
   const [viewingCommerce, setViewingCommerce] = useState<Commerce | null>(null);
   const [orderModalCommerceId, setOrderModalCommerceId] = useState<string | null>(null);
+  const [accountCommerceId, setAccountCommerceId] = useState<string | null>(null);
 
   // Form states
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -282,7 +286,7 @@ export const AdminCommercesPage: React.FC = () => {
                   <th className="py-3 px-4">Identificación Fiscal</th>
                   <th className="py-3 px-4">Ubicación / Contacto</th>
                   <th className="py-3 px-4">Etiquetas</th>
-                  <th className="py-3 px-4">Límite de Crédito</th>
+                  <th className="py-3 px-4">Saldo / Límite</th>
                   <th className="py-3 px-4">Estado</th>
                   <th className="py-3 px-4 text-right">Acciones</th>
                 </tr>
@@ -329,8 +333,18 @@ export const AdminCommercesPage: React.FC = () => {
                       </div>
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="font-extrabold text-slate-900">
-                        {formatMoney(c.creditLimit)}
+                      <div
+                        className={`font-extrabold tabular-nums ${balanceColor(c.balance ?? '0')} ${
+                          Number(c.creditLimit) > 0 && Number(c.balance ?? 0) > Number(c.creditLimit)
+                            ? 'underline decoration-rose-400 decoration-2'
+                            : ''
+                        }`}
+                        title="Saldo de cuenta corriente"
+                      >
+                        {formatMoney(c.balance ?? '0')}
+                      </div>
+                      <div className="text-[11px] text-slate-400 tabular-nums">
+                        Límite {formatMoney(c.creditLimit)}
                       </div>
                     </td>
                     <td className="py-3.5 px-4">
@@ -344,6 +358,13 @@ export const AdminCommercesPage: React.FC = () => {
                           title="Cargar Pedido para este Comercio"
                         >
                           <ShoppingBag className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => setAccountCommerceId(c.id)}
+                          className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                          title="Cuenta corriente"
+                        >
+                          <Wallet className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => setViewingCommerce(c)}
@@ -699,6 +720,23 @@ export const AdminCommercesPage: React.FC = () => {
                 <span className="text-slate-500">Límite de Crédito:</span>
                 <span className="font-bold text-teal-800">{formatMoney(viewingCommerce.creditLimit)}</span>
               </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500">Saldo cuenta corriente:</span>
+                <button
+                  onClick={() => {
+                    const targetId = viewingCommerce.id;
+                    setViewingCommerce(null);
+                    setAccountCommerceId(targetId);
+                  }}
+                  className={`inline-flex items-center gap-1 font-bold hover:underline cursor-pointer ${balanceColor(
+                    viewingCommerce.balance ?? '0',
+                  )}`}
+                  title="Ver estado de cuenta"
+                >
+                  <Wallet className="w-3.5 h-3.5" />
+                  {formatMoney(viewingCommerce.balance ?? '0')}
+                </button>
+              </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Estado Comercial:</span>
                 <CommerceStatusBadge status={viewingCommerce.status} />
@@ -770,6 +808,22 @@ export const AdminCommercesPage: React.FC = () => {
             </div>
           </div>
         </Modal>
+      )}
+
+      {/* Cuenta corriente */}
+      {accountCommerceId && (
+        <CurrentAccountModal
+          commerceId={accountCommerceId}
+          isOpen={Boolean(accountCommerceId)}
+          onClose={() => setAccountCommerceId(null)}
+          onChanged={(account) =>
+            setCommerces((prev) =>
+              prev.map((c) =>
+                c.id === account.commerceId ? { ...c, balance: account.balance } : c,
+              ),
+            )
+          }
+        />
       )}
 
       {/* Admin Order Creation Modal */}

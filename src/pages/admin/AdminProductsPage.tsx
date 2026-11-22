@@ -4,22 +4,33 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  Download,
   Edit,
+  FileSpreadsheet,
   Filter,
+  Layers,
   Loader2,
   Package,
   Plus,
   RefreshCw,
   Search,
+  Tag,
+  Trash2,
   TrendingDown,
   TrendingUp,
+  Upload,
   X,
 } from 'lucide-react';
 import { StockBadge } from '@/components/Badge';
 import { Modal } from '@/components/Modal';
 import { formatMoney } from '@/lib/money';
 import { services } from '@/services';
-import type { Category, Product, ProductUnit } from '@/types';
+import type {
+  Category,
+  Product,
+  ProductExcelImportSummary,
+  ProductUnit,
+} from '@/types';
 
 function calculateMargin(priceStr: string, costStr?: string) {
   const price = Number(priceStr);
@@ -55,6 +66,25 @@ export const AdminProductsPage: React.FC = () => {
   const [stockModalProduct, setStockModalProduct] = useState<Product | null>(null);
   const [editProduct, setEditProduct] = useState<Product | null>(null);
 
+  // Category Management Modal (M:N)
+  const [showCategoriesModal, setShowCategoriesModal] = useState(false);
+  const [activeManageCategoryId, setActiveManageCategoryId] = useState<string>('');
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [editCategoryName, setEditCategoryName] = useState('');
+  const [categoryProductSearch, setCategoryProductSearch] = useState('');
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
+  const [categoryModalError, setCategoryModalError] = useState<string | null>(null);
+
+  // Excel import/export state
+  const [showExcelModal, setShowExcelModal] = useState(false);
+  const [excelFile, setExcelFile] = useState<File | null>(null);
+  const [isImportingExcel, setIsImportingExcel] = useState(false);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
+  const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
+  const [excelError, setExcelError] = useState<string | null>(null);
+  const [excelSummary, setExcelSummary] =
+    useState<ProductExcelImportSummary | null>(null);
+
   // Stock edit state
   const [newStockValue, setNewStockValue] = useState<number>(0);
   const [newCostPriceValue, setNewCostPriceValue] = useState<string>('');
@@ -69,6 +99,7 @@ export const AdminProductsPage: React.FC = () => {
     name: '',
     description: '',
     categoryId: '',
+    categoryIds: [] as string[],
     brand: '',
     unit: 'UNIT' as ProductUnit,
     presentation: '',
@@ -92,8 +123,18 @@ export const AdminProductsPage: React.FC = () => {
       ]);
       setCategories(cats);
       setProducts(prods);
-      if (cats.length > 0 && !addForm.categoryId) {
-        setAddForm((prev) => ({ ...prev, categoryId: cats[0].id }));
+      if (cats.length > 0) {
+        if (!addForm.categoryId) {
+          setAddForm((prev) => ({
+            ...prev,
+            categoryId: cats[0].id,
+            categoryIds: [cats[0].id],
+          }));
+        }
+        if (!activeManageCategoryId) {
+          setActiveManageCategoryId(cats[0].id);
+          setEditCategoryName(cats[0].name);
+        }
       }
     } catch (err: any) {
       setError(err?.message || 'Error al cargar inventario de productos');
@@ -106,11 +147,43 @@ export const AdminProductsPage: React.FC = () => {
     loadData();
   }, []);
 
+  const getProductCategoryIds = (p: Product): string[] => {
+    const ids = new Set<string>();
+    if (p.categoryId) ids.add(p.categoryId);
+    for (const cid of p.categoryIds ?? []) {
+      if (cid) ids.add(cid);
+    }
+    for (const c of p.categories ?? []) {
+      if (c?.id) ids.add(c.id);
+    }
+    for (const cat of categories) {
+      if (cat.productIds?.includes(p.id)) {
+        ids.add(cat.id);
+      }
+    }
+    return Array.from(ids);
+  };
+
+  const getProductCategories = (p: Product): { id: string; name: string }[] => {
+    const ids = getProductCategoryIds(p);
+    return ids
+      .map((id) => {
+        const found =
+          categories.find((c) => c.id === id) ||
+          p.categories?.find((c) => c.id === id);
+        return found ? { id: found.id, name: found.name } : null;
+      })
+      .filter((x): x is { id: string; name: string } => Boolean(x));
+  };
+
   const pendingCount = products.filter((p) => !p.active).length;
 
   const filteredProducts = products.filter((p) => {
-    if (selectedCategory !== 'ALL' && p.categoryId !== selectedCategory) {
-      return false;
+    if (selectedCategory !== 'ALL') {
+      const prodCatIds = getProductCategoryIds(p);
+      if (!prodCatIds.includes(selectedCategory)) {
+        return false;
+      }
     }
     if (stockFilter === 'EXHAUSTED' && p.availableStock > 0) {
       return false;
@@ -201,22 +274,35 @@ export const AdminProductsPage: React.FC = () => {
       setFormError('Por favor completá SKU, nombre y precio del producto.');
       return;
     }
+    const chosenCatIds =
+      addForm.categoryIds.length > 0
+        ? addForm.categoryIds
+        : addForm.categoryId
+          ? [addForm.categoryId]
+          : [];
+    if (chosenCatIds.length === 0) {
+      setFormError('Seleccioná al menos una categoría para el producto.');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
       const created = await services.createProduct({
         ...addForm,
+        categoryId: chosenCatIds[0],
+        categoryIds: chosenCatIds,
         price: addForm.price.trim(),
         costPrice: addForm.costPrice.trim() || undefined,
         availableStock: Number(addForm.availableStock),
       });
-      setProducts((prev) => [created, ...prev]);
+      await loadData();
       setShowAddModal(false);
       setAddForm({
         sku: '',
         name: '',
         description: '',
         categoryId: categories[0]?.id || '',
+        categoryIds: categories[0]?.id ? [categories[0].id] : [],
         brand: '',
         unit: 'UNIT',
         presentation: '',
@@ -238,6 +324,18 @@ export const AdminProductsPage: React.FC = () => {
     e.preventDefault();
     if (!editProduct) return;
     setFormError(null);
+    const chosenCatIds =
+      editProduct.categoryIds && editProduct.categoryIds.length > 0
+        ? editProduct.categoryIds
+        : editProduct.categoryId
+          ? [editProduct.categoryId]
+          : [];
+
+    if (chosenCatIds.length === 0) {
+      setFormError('El producto debe tener al menos una categoría asignada.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const updated = await services.updateProduct(editProduct.id, {
@@ -249,8 +347,10 @@ export const AdminProductsPage: React.FC = () => {
         description: editProduct.description,
         imageUrl: editProduct.imageUrl,
         unit: editProduct.unit,
+        categoryId: chosenCatIds[0],
+        categoryIds: chosenCatIds,
       });
-      setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      await loadData();
       setEditProduct(null);
       showNotice(`Cambios guardados en "${updated.name}"`);
     } catch (err: any) {
@@ -260,20 +360,174 @@ export const AdminProductsPage: React.FC = () => {
     }
   };
 
+  // Category Management (M:N) Handlers
+  const handleOpenCategoriesModal = () => {
+    setCategoryModalError(null);
+    setNewCategoryName('');
+    setCategoryProductSearch('');
+    const firstCat =
+      categories.find((c) => c.id === activeManageCategoryId) || categories[0];
+    if (firstCat) {
+      setActiveManageCategoryId(firstCat.id);
+      setEditCategoryName(firstCat.name);
+    }
+    setShowCategoriesModal(true);
+  };
+
+  const handleSelectManageCategory = (cat: Category) => {
+    setCategoryModalError(null);
+    setActiveManageCategoryId(cat.id);
+    setEditCategoryName(cat.name);
+  };
+
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCategoryName.trim()) return;
+    setCategoryModalError(null);
+    setIsSavingCategory(true);
+    try {
+      const created = await services.createCategory(newCategoryName.trim());
+      setNewCategoryName('');
+      await loadData();
+      setActiveManageCategoryId(created.id);
+      setEditCategoryName(created.name);
+      showNotice(`Categoría "${created.name}" creada`);
+    } catch (err: any) {
+      setCategoryModalError(err?.message || 'Error al crear categoría');
+    } finally {
+      setIsSavingCategory(false);
+    }
+  };
+
+  const handleRenameCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeManageCategoryId || !editCategoryName.trim()) return;
+    setCategoryModalError(null);
+    setIsSavingCategory(true);
+    try {
+      const updated = await services.updateCategory(activeManageCategoryId, {
+        name: editCategoryName.trim(),
+      });
+      await loadData();
+      showNotice(`Categoría renombrada a "${updated.name}"`);
+    } catch (err: any) {
+      setCategoryModalError(err?.message || 'Error al renombrar categoría');
+    } finally {
+      setIsSavingCategory(false);
+    }
+  };
+
+  const handleDeleteCategory = async (cat: Category) => {
+    if (!window.confirm(`¿Eliminar la categoría "${cat.name}"?`)) return;
+    setCategoryModalError(null);
+    setIsSavingCategory(true);
+    try {
+      await services.deleteCategory(cat.id);
+      const remaining = categories.filter((c) => c.id !== cat.id);
+      await loadData();
+      if (remaining.length > 0) {
+        setActiveManageCategoryId(remaining[0].id);
+        setEditCategoryName(remaining[0].name);
+      } else {
+        setActiveManageCategoryId('');
+        setEditCategoryName('');
+      }
+      if (selectedCategory === cat.id) {
+        setSelectedCategory('ALL');
+      }
+      showNotice(`Categoría "${cat.name}" eliminada`);
+    } catch (err: any) {
+      setCategoryModalError(err?.message || 'No se pudo eliminar la categoría');
+    } finally {
+      setIsSavingCategory(false);
+    }
+  };
+
+  const handleToggleProductInCategory = async (
+    categoryId: string,
+    product: Product,
+    isCurrentlyAssigned: boolean,
+  ) => {
+    setCategoryModalError(null);
+    setIsSavingCategory(true);
+    try {
+      if (isCurrentlyAssigned) {
+        await services.removeProductFromCategory(categoryId, product.id);
+      } else {
+        await services.addProductsToCategory(categoryId, [product.id]);
+      }
+      await loadData();
+    } catch (err: any) {
+      setCategoryModalError(
+        err?.message || 'Error al actualizar relación producto-categoría',
+      );
+    } finally {
+      setIsSavingCategory(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    setIsExportingExcel(true);
+    try {
+      await services.exportProductsExcel();
+      showNotice('Catálogo exportado a Excel (.xlsx) correctamente');
+    } catch (err: any) {
+      alert(err?.message || 'Error al exportar catálogo a Excel');
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
+
+  const handleDownloadTemplate = async () => {
+    setIsDownloadingTemplate(true);
+    setExcelError(null);
+    try {
+      await services.downloadProductsExcelTemplate();
+    } catch (err: any) {
+      setExcelError(err?.message || 'Error al descargar plantilla Excel');
+    } finally {
+      setIsDownloadingTemplate(false);
+    }
+  };
+
+  const handleImportExcelSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setExcelError(null);
+    setExcelSummary(null);
+    if (!excelFile) {
+      setExcelError('Seleccioná un archivo Excel (.xlsx) para importar.');
+      return;
+    }
+
+    setIsImportingExcel(true);
+    try {
+      const result = await services.importProductsExcel(excelFile);
+      setExcelSummary(result);
+      await loadData();
+      showNotice(
+        `Excel procesado: ${result.createdCount} productos nuevos y ${result.updatedCount} actualizados.`,
+      );
+    } catch (err: any) {
+      setExcelError(err?.message || 'Error al procesar archivo Excel');
+    } finally {
+      setIsImportingExcel(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {/* Page Title & Add Product Button */}
+      {/* Page Title & Action Buttons */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
             Supervisión de Catálogo y Stock
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Ajuste de existencias, costos, precios mayoristas y aprobación de artículos
+            Ajuste de existencias, costos, precios mayoristas, importación/exportación Excel y aprobación
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start md:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
           <button
             onClick={loadData}
             className="p-2.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl border border-slate-200/90 shadow-xs cursor-pointer"
@@ -281,6 +535,44 @@ export const AdminProductsPage: React.FC = () => {
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
+
+          <button
+            onClick={handleOpenCategoriesModal}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold rounded-xl transition-all cursor-pointer"
+            title="Gestionar categorías y asignar productos (relación muchos a muchos)"
+          >
+            <Tag className="w-4 h-4 text-indigo-700" />
+            <span>Gestionar Categorías</span>
+          </button>
+
+          <button
+            onClick={handleExportExcel}
+            disabled={isExportingExcel}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold rounded-xl border border-slate-200/90 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            title="Exportar catálogo completo a Excel (.xlsx) sin columna imagen"
+          >
+            {isExportingExcel ? (
+              <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
+            ) : (
+              <Download className="w-4 h-4 text-teal-600" />
+            )}
+            <span>Exportar Excel</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setExcelFile(null);
+              setExcelError(null);
+              setExcelSummary(null);
+              setShowExcelModal(true);
+            }}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold rounded-xl transition-all cursor-pointer"
+            title="Importar y alinear productos desde un archivo Excel (.xlsx)"
+          >
+            <Upload className="w-4 h-4 text-emerald-700" />
+            <span>Importar Excel</span>
+          </button>
+
           <button
             onClick={() => {
               setFormError(null);
@@ -315,19 +607,41 @@ export const AdminProductsPage: React.FC = () => {
           >
             Todas las Categorías
           </button>
-          {categories.map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer ${
-                selectedCategory === cat.id
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              {cat.name}
-            </button>
-          ))}
+          {categories.map((cat) => {
+            const count = products.filter((p) =>
+              getProductCategoryIds(p).includes(cat.id),
+            ).length;
+            return (
+              <button
+                key={cat.id}
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer ${
+                  selectedCategory === cat.id
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                <span>{cat.name}</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                    selectedCategory === cat.id
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-200/70 text-slate-700'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={handleOpenCategoriesModal}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-bold whitespace-nowrap text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition-all cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Categorías</span>
+          </button>
         </div>
 
         {/* Status Filter Tabs & Stock Level Filter */}
@@ -491,6 +805,17 @@ export const AdminProductsPage: React.FC = () => {
                             <div className="text-[11px] text-slate-400 line-clamp-1">
                               {p.description}
                             </div>
+                            <div className="flex flex-wrap items-center gap-1 mt-1">
+                              {getProductCategories(p).map((cat) => (
+                                <span
+                                  key={cat.id}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200/70 text-[10px] font-bold"
+                                >
+                                  <Tag className="w-2.5 h-2.5 text-teal-600" />
+                                  {cat.name}
+                                </span>
+                              ))}
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -578,11 +903,14 @@ export const AdminProductsPage: React.FC = () => {
                           </button>
                           <button
                             onClick={() => {
-                              setEditProduct({ ...p });
+                              setEditProduct({
+                                ...p,
+                                categoryIds: getProductCategoryIds(p),
+                              });
                               setFormError(null);
                             }}
                             className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
-                            title="Editar Producto, Precio y Costo"
+                            title="Editar Producto, Categorías, Precio y Costo"
                           >
                             <Edit className="w-4 h-4" />
                           </button>
@@ -741,21 +1069,62 @@ export const AdminProductsPage: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">
-                  Categoría
-                </label>
-                <select
-                  value={addForm.categoryId}
-                  onChange={(e) => setAddForm({ ...addForm, categoryId: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-teal-500 focus:bg-white"
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+              <div className="md:col-span-2">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block font-bold uppercase tracking-wider text-slate-700">
+                    Categorías (Relación Muchos a Muchos - podés elegir una o varias) *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddModal(false);
+                      handleOpenCategoriesModal();
+                    }}
+                    className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    Gestionar categorías
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-2 p-3 bg-slate-50 border border-slate-300 rounded-xl">
+                  {categories.map((c) => {
+                    const selectedIds =
+                      addForm.categoryIds.length > 0
+                        ? addForm.categoryIds
+                        : addForm.categoryId
+                          ? [addForm.categoryId]
+                          : [];
+                    const isChecked = selectedIds.includes(c.id);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          const next = isChecked
+                            ? selectedIds.filter((id) => id !== c.id)
+                            : [...selectedIds, c.id];
+                          setAddForm({
+                            ...addForm,
+                            categoryIds: next,
+                            categoryId: next[0] || '',
+                          });
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          isChecked
+                            ? 'bg-teal-600 border-teal-600 text-white shadow-xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-teal-400'
+                        }`}
+                      >
+                        <Check
+                          className={`w-3.5 h-3.5 ${
+                            isChecked ? 'opacity-100' : 'opacity-0 w-0'
+                          }`}
+                        />
+                        <span>{c.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>
@@ -851,9 +1220,12 @@ export const AdminProductsPage: React.FC = () => {
                 type="url"
                 value={addForm.imageUrl}
                 onChange={(e) => setAddForm({ ...addForm, imageUrl: e.target.value })}
-                placeholder="https://..."
+                placeholder="https://... (si se deja vacío se genera una imagen por defecto)"
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-teal-500 focus:bg-white"
               />
+              <span className="text-[11px] text-slate-400 mt-0.5 block">
+                Opcional. Si no ingresás una URL, el sistema genera automáticamente una imagen con las iniciales del producto.
+              </span>
             </div>
 
             <div>
@@ -883,6 +1255,169 @@ export const AdminProductsPage: React.FC = () => {
                 className="px-6 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl transition-colors cursor-pointer"
               >
                 {isSubmitting ? 'Guardando...' : 'Crear Producto'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Excel Import & Template Modal */}
+      {showExcelModal && (
+        <Modal
+          isOpen={showExcelModal}
+          onClose={() => setShowExcelModal(false)}
+          title="Importar y Alinear Catálogo por Excel (.xlsx)"
+          subtitle="Creación masiva de productos, categorías y actualización de precios, costos y stock inicial por código (SKU)"
+          maxWidth="2xl"
+        >
+          <form onSubmit={handleImportExcelSubmit} className="space-y-4 text-xs">
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                    <FileSpreadsheet className="w-4 h-4 text-teal-600" />
+                    Estructura de Columnas Alineadas (sin columna imagen)
+                  </h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    La imagen no es necesaria en el Excel: los productos nuevos reciben una imagen generada por defecto automáticamente.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDownloadTemplate}
+                  disabled={isDownloadingTemplate}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-teal-50 text-teal-700 border border-teal-200 rounded-xl font-bold transition-colors shrink-0 cursor-pointer"
+                >
+                  {isDownloadingTemplate ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  <span>Descargar Plantilla (.xlsx)</span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {[
+                  'nombre del producto',
+                  'codigo',
+                  'categoría',
+                  'marca',
+                  'unidad de venta',
+                  'presentación',
+                  'precio mayorista venta',
+                  'costo de compra',
+                  'stock inicial disponible',
+                  'Descripción',
+                ].map((col) => (
+                  <span
+                    key={col}
+                    className="px-2 py-1 bg-white border border-slate-200 rounded-lg font-mono text-[11px] text-slate-700 font-semibold"
+                  >
+                    {col}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {excelError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{excelError}</span>
+              </div>
+            )}
+
+            <div>
+              <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                Seleccionar Archivo Excel (.xlsx) *
+              </label>
+              <input
+                type="file"
+                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] || null;
+                  setExcelFile(f);
+                  setExcelError(null);
+                }}
+                className="w-full px-3 py-2.5 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-teal-600 file:text-white hover:file:bg-teal-700 cursor-pointer"
+              />
+            </div>
+
+            {excelSummary && (
+              <div className="p-4 bg-emerald-50/80 border border-emerald-200 rounded-2xl space-y-3">
+                <div className="flex items-center gap-2 text-emerald-900 font-bold text-sm">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                  <span>Resultado de la Importación</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="bg-white p-2.5 rounded-xl border border-emerald-100">
+                    <span className="text-[11px] text-slate-500 block">Filas procesadas</span>
+                    <span className="text-lg font-black text-slate-900">
+                      {excelSummary.totalProcessed}
+                    </span>
+                  </div>
+                  <div className="bg-white p-2.5 rounded-xl border border-emerald-100">
+                    <span className="text-[11px] text-slate-500 block">Productos nuevos</span>
+                    <span className="text-lg font-black text-emerald-700">
+                      {excelSummary.createdCount}
+                    </span>
+                  </div>
+                  <div className="bg-white p-2.5 rounded-xl border border-emerald-100">
+                    <span className="text-[11px] text-slate-500 block">Actualizados (SKU)</span>
+                    <span className="text-lg font-black text-indigo-700">
+                      {excelSummary.updatedCount}
+                    </span>
+                  </div>
+                  <div className="bg-white p-2.5 rounded-xl border border-emerald-100">
+                    <span className="text-[11px] text-slate-500 block">Categorías creadas</span>
+                    <span className="text-lg font-black text-teal-700">
+                      {excelSummary.categoriesCreated}
+                    </span>
+                  </div>
+                </div>
+
+                {excelSummary.errors.length > 0 && (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-1.5">
+                    <p className="font-bold text-amber-900">
+                      Observaciones en {excelSummary.errors.length} fila(s):
+                    </p>
+                    <ul className="max-h-32 overflow-y-auto space-y-1 text-[11px] text-amber-800">
+                      {excelSummary.errors.map((err, i) => (
+                        <li key={i}>
+                          <strong>Fila #{err.rowNumber}</strong>
+                          {err.sku ? ` (${err.sku})` : ''}: {err.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowExcelModal(false)}
+                className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+              >
+                Cerrar
+              </button>
+              <button
+                type="submit"
+                disabled={isImportingExcel || !excelFile}
+                className="inline-flex items-center gap-2 px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isImportingExcel ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Procesando Excel...</span>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-4 h-4" />
+                    <span>Importar y Alinear</span>
+                  </>
+                )}
               </button>
             </div>
           </form>
@@ -970,6 +1505,51 @@ export const AdminProductsPage: React.FC = () => {
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-teal-500 focus:bg-white"
                 />
               </div>
+
+              <div className="md:col-span-2">
+                <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  Categorías del Producto (Muchos a Muchos) *
+                </label>
+                <div className="flex flex-wrap gap-2 p-3 bg-slate-50 border border-slate-300 rounded-xl">
+                  {categories.map((c) => {
+                    const currentIds =
+                      editProduct.categoryIds && editProduct.categoryIds.length > 0
+                        ? editProduct.categoryIds
+                        : editProduct.categoryId
+                          ? [editProduct.categoryId]
+                          : [];
+                    const isChecked = currentIds.includes(c.id);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          const next = isChecked
+                            ? currentIds.filter((id) => id !== c.id)
+                            : [...currentIds, c.id];
+                          setEditProduct({
+                            ...editProduct,
+                            categoryIds: next,
+                            categoryId: next[0] || editProduct.categoryId,
+                          });
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          isChecked
+                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-400'
+                        }`}
+                      >
+                        <Check
+                          className={`w-3.5 h-3.5 ${
+                            isChecked ? 'opacity-100' : 'opacity-0 w-0'
+                          }`}
+                        />
+                        <span>{c.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             {/* Photo / Image URL and Preview */}
@@ -1032,6 +1612,243 @@ export const AdminProductsPage: React.FC = () => {
               </button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {/* Categories Management & Many-to-Many Product Assignment Modal */}
+      {showCategoriesModal && (
+        <Modal
+          isOpen={showCategoriesModal}
+          onClose={() => setShowCategoriesModal(false)}
+          title="Gestión de Categorías y Productos (Muchos a Muchos)"
+          subtitle="Creá, renombrá o eliminá categorías y asigná productos para que compartan múltiples categorías"
+          maxWidth="3xl"
+        >
+          <div className="space-y-4 text-xs">
+            {categoryModalError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{categoryModalError}</span>
+              </div>
+            )}
+
+            {/* Create New Category Bar */}
+            <form
+              onSubmit={handleCreateCategory}
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-3.5 bg-slate-50 border border-slate-200 rounded-2xl"
+            >
+              <div className="flex-1">
+                <input
+                  type="text"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="Nombre de nueva categoría (ej: Ofertas de la Semana, Mayorista, Bebidas)..."
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:border-teal-500"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isSavingCategory || !newCategoryName.trim()}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Crear Categoría</span>
+              </button>
+            </form>
+
+            {/* Two-column layout: Categories list on left, Products assignment on right */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              {/* Left Column: Categories List */}
+              <div className="md:col-span-5 bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2 max-h-96 overflow-y-auto">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 px-1">
+                  Categorías ({categories.length})
+                </p>
+                {categories.map((cat) => {
+                  const isSelected = cat.id === activeManageCategoryId;
+                  const assignedCount = products.filter((p) =>
+                    getProductCategoryIds(p).includes(cat.id),
+                  ).length;
+
+                  return (
+                    <div
+                      key={cat.id}
+                      onClick={() => handleSelectManageCategory(cat)}
+                      className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                        isSelected
+                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                          : 'bg-white border-slate-200/90 text-slate-800 hover:border-indigo-300'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold truncate">{cat.name}</p>
+                        <p
+                          className={`text-[11px] ${
+                            isSelected ? 'text-indigo-100' : 'text-slate-400'
+                          }`}
+                        >
+                          {assignedCount}{' '}
+                          {assignedCount === 1 ? 'producto' : 'productos'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteCategory(cat);
+                        }}
+                        disabled={isSavingCategory}
+                        title="Eliminar categoría"
+                        className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'text-indigo-100 hover:bg-indigo-500 hover:text-white'
+                            : 'text-slate-400 hover:bg-rose-50 hover:text-rose-600'
+                        }`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Right Column: Selected Category Details & Products Assignment */}
+              <div className="md:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                {activeManageCategoryId ? (
+                  <>
+                    {/* Rename active category */}
+                    <form
+                      onSubmit={handleRenameCategory}
+                      className="flex items-center gap-2 pb-3 border-b border-slate-100"
+                    >
+                      <input
+                        type="text"
+                        value={editCategoryName}
+                        onChange={(e) => setEditCategoryName(e.target.value)}
+                        className="flex-1 px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500 focus:bg-white"
+                      />
+                      <button
+                        type="submit"
+                        disabled={isSavingCategory || !editCategoryName.trim()}
+                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        Guardar Nombre
+                      </button>
+                    </form>
+
+                    {/* Search products to add/remove from this category */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-700">
+                          Asignar / Compartir Productos en esta Categoría
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          Click para agregar o quitar
+                        </span>
+                      </div>
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                        <input
+                          type="text"
+                          value={categoryProductSearch}
+                          onChange={(e) =>
+                            setCategoryProductSearch(e.target.value)
+                          }
+                          placeholder="Filtrar productos por nombre o SKU..."
+                          className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Products Checklist */}
+                    <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 border border-slate-200/80 rounded-xl">
+                      {products
+                        .filter((p) => {
+                          if (!categoryProductSearch.trim()) return true;
+                          const q = categoryProductSearch.toLowerCase();
+                          return (
+                            p.name.toLowerCase().includes(q) ||
+                            p.sku.toLowerCase().includes(q)
+                          );
+                        })
+                        .map((p) => {
+                          const prodCats = getProductCategories(p);
+                          const isAssigned = prodCats.some(
+                            (c) => c.id === activeManageCategoryId,
+                          );
+
+                          return (
+                            <div
+                              key={p.id}
+                              onClick={() =>
+                                handleToggleProductInCategory(
+                                  activeManageCategoryId,
+                                  p,
+                                  isAssigned,
+                                )
+                              }
+                              className={`p-2.5 flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+                                isAssigned
+                                  ? 'bg-indigo-50/60 hover:bg-indigo-50'
+                                  : 'hover:bg-slate-50'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-slate-900 truncate">
+                                    {p.name}
+                                  </span>
+                                  <span className="font-mono text-[10px] px-1.5 py-0.2 bg-slate-100 rounded text-slate-600">
+                                    {p.sku}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {prodCats.map((c) => (
+                                    <span
+                                      key={c.id}
+                                      className={`px-1.5 py-0.2 rounded text-[10px] font-semibold ${
+                                        c.id === activeManageCategoryId
+                                          ? 'bg-indigo-600 text-white'
+                                          : 'bg-slate-100 text-slate-600'
+                                      }`}
+                                    >
+                                      {c.name}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <span
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${
+                                  isAssigned
+                                    ? 'bg-indigo-600 text-white'
+                                    : 'bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                {isAssigned ? 'Asignado ✓' : '+ Agregar'}
+                              </span>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </>
+                ) : (
+                  <div className="py-12 text-center text-slate-400">
+                    Seleccioná una categoría a la izquierda para gestionar sus productos.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowCategoriesModal(false)}
+                className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl cursor-pointer"
+              >
+                Listo
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
     </div>

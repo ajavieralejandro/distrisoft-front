@@ -1,5 +1,12 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { apiRequest, clearAuthTokens, getAuthToken, setAuthTokens } from '@/api/http';
+import {
+  ApiError,
+  apiRequest,
+  clearAuthTokens,
+  getAuthToken,
+  SESSION_EXPIRED_EVENT,
+  setAuthTokens,
+} from '@/api/http';
 import {
   getDataSourceMode,
   setDataSourceMode as saveDataSourceMode,
@@ -30,7 +37,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const token = getAuthToken();
 
       // Si estamos en modo API real pero el token no existe o es de demo, invalidamos sesión previa
-      if (mode === 'api' && (!token || token.startsWith('demo-') || token.includes('demo'))) {
+      if (mode === 'api' && (!token || token.startsWith('demo-'))) {
         clearAuthTokens();
         return null;
       }
@@ -50,7 +57,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const token = getAuthToken();
 
     // Si pasamos a modo API y había un token mock de demo, limpiarlo de inmediato
-    if (dataSource === 'api' && token && (token.startsWith('demo-') || token.includes('demo'))) {
+    if (dataSource === 'api' && token && token.startsWith('demo-')) {
       clearAuthTokens();
       setUser(null);
       return;
@@ -70,13 +77,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(sessionUser);
           localStorage.setItem(STORAGE_KEYS.SESSION_USER, JSON.stringify(sessionUser));
         })
-        .catch(() => {
-          // Token expirado o revocado
-          clearAuthTokens();
-          setUser(null);
+        .catch((err) => {
+          // Solo cerramos sesión si la API la rechazó (401) después de intentar renovarla.
+          // Un corte de red no debe desloguear al usuario.
+          if (err instanceof ApiError && err.status === 401) {
+            clearAuthTokens();
+            setUser(null);
+          }
         });
     }
   }, [dataSource]);
+
+  // Si la sesión venció y no se pudo renovar (refresh token vencido o revocado), volvemos al login.
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
 
   const login = async (email: string, password = '') => {
     // Si estamos en modo demostración, usamos el fixture local
@@ -162,7 +179,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const currentToken = getAuthToken();
   const hasValidToken =
     dataSource === 'demo' ||
-    (Boolean(currentToken) && !currentToken?.startsWith('demo-') && !currentToken?.includes('demo'));
+    (Boolean(currentToken) && !currentToken?.startsWith('demo-'));
   const isAuthenticated = Boolean(user) && hasValidToken;
   const isAdmin = user?.profile === 'ADMIN' && hasValidToken;
 
