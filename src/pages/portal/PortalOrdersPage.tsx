@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Loader2,
   Plus,
@@ -17,18 +19,28 @@ import { formatMoney } from '@/lib/money';
 import { services } from '@/services';
 import type { Order } from '@/types';
 
+const PAGE_SIZE = 8;
+
 export const PortalOrdersPage: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalItems, setTotalItems] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
-  const fetchOrders = () => {
+  const fetchOrders = (targetPage = page) => {
     setIsLoading(true);
     setError(null);
     services
-      .listOrders()
-      .then((data) => setOrders(data))
+      .listOrdersPaginated({ page: targetPage, size: PAGE_SIZE })
+      .then((data) => {
+        setOrders(data.items);
+        setPage(data.page);
+        setTotalPages(data.totalPages);
+        setTotalItems(data.totalItems);
+      })
       .catch((err: any) => {
         setError(err?.message || 'Error al obtener tus pedidos');
       })
@@ -36,8 +48,14 @@ export const PortalOrdersPage: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchOrders();
+    fetchOrders(0);
   }, []);
+
+  const handlePageChange = (newPage: number) => {
+    if (newPage < 0 || newPage >= totalPages || newPage === page) return;
+    setPage(newPage);
+    fetchOrders(newPage);
+  };
 
   return (
     <div className="space-y-6">
@@ -54,7 +72,7 @@ export const PortalOrdersPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={fetchOrders}
+            onClick={() => fetchOrders(page)}
             className="p-2.5 bg-white border border-slate-200 text-slate-600 hover:text-slate-900 rounded-xl shadow-xs transition-colors cursor-pointer"
             title="Refrescar pedidos"
           >
@@ -174,6 +192,51 @@ export const PortalOrdersPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+              <span>
+                Mostrando pedidos <span className="font-bold">{page * PAGE_SIZE + 1}</span> al{' '}
+                <span className="font-bold">{Math.min((page + 1) * PAGE_SIZE, totalItems)}</span> de{' '}
+                <span className="font-bold">{totalItems}</span> totales
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={page === 0}
+                  onClick={() => handlePageChange(page - 1)}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  title="Página anterior"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                {Array.from({ length: totalPages }).map((_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => handlePageChange(i)}
+                    className={`w-7 h-7 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      i === page
+                        ? 'bg-slate-900 text-white shadow-xs'
+                        : 'border border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={page >= totalPages - 1}
+                  onClick={() => handlePageChange(page + 1)}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  title="Página siguiente"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

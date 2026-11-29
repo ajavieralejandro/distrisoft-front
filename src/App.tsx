@@ -17,6 +17,7 @@ import { PortalAccountPage } from '@/pages/portal/PortalAccountPage';
 import { PortalCartPage } from '@/pages/portal/PortalCartPage';
 import { PortalCatalogPage } from '@/pages/portal/PortalCatalogPage';
 import { PortalOrdersPage } from '@/pages/portal/PortalOrdersPage';
+import { PortalProfilePage } from '@/pages/portal/PortalProfilePage';
 
 export function App() {
   return (
@@ -37,6 +38,7 @@ export function App() {
               <Route path="carrito" element={<PortalCartPage />} />
               <Route path="pedidos" element={<PortalOrdersPage />} />
               <Route path="cuenta" element={<PortalAccountPage />} />
+              <Route path="perfil" element={<PortalProfilePage />} />
             </Route>
 
             {/* Legacy redirect for /commerce */}

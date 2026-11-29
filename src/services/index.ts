@@ -470,6 +470,36 @@ export const services = {
   },
 
   // Orders
+  async listOrdersPaginated(filters?: {
+    status?: OrderStatus | string;
+    commerceId?: string;
+    search?: string;
+    page?: number;
+    size?: number;
+  }): Promise<{ items: Order[]; totalItems: number; totalPages: number; page: number }> {
+    const page = filters?.page ?? 0;
+    const size = filters?.size ?? 10;
+    const params = new URLSearchParams({ page: String(page), size: String(size) });
+    if (filters?.status && filters.status !== 'ALL') {
+      params.set('status', filters.status);
+    }
+    if (filters?.commerceId) {
+      params.set('commerceId', filters.commerceId);
+    }
+    const q = params.toString() ? `?${params.toString()}` : '';
+    const res = await apiRequest<any>(`/orders${q}`);
+    const items = Array.isArray(res) ? res : res?.items || [];
+    const mapped = items.map(mapApiOrder);
+    const totalItems = typeof res?.totalItems === 'number' ? res.totalItems : mapped.length;
+    const totalPages = typeof res?.totalPages === 'number' ? res.totalPages : Math.ceil(totalItems / size) || 1;
+    return {
+      items: mapped,
+      page: Number(res?.page ?? page),
+      totalItems,
+      totalPages,
+    };
+  },
+
   async listOrders(filters?: {
     status?: OrderStatus | string;
     paymentStatus?: string;

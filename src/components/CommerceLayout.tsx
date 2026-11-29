@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Boxes,
+  Building,
   CreditCard,
   LogOut,
   Menu,
@@ -9,6 +10,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   Store,
+  User,
   Wallet,
   X,
 } from 'lucide-react';
@@ -66,6 +68,12 @@ export const CommerceLayout: React.FC<CommerceLayoutProps> = () => {
       icon: <Wallet className="w-4 h-4" />,
       end: false,
     },
+    {
+      to: '/portal/perfil',
+      label: 'Mi Perfil & Datos',
+      icon: <Building className="w-4 h-4" />,
+      end: false,
+    },
   ];
 
   return (
@@ -115,7 +123,11 @@ export const CommerceLayout: React.FC<CommerceLayoutProps> = () => {
             {/* Right: Cart, Commerce info & Logout */}
             <div className="flex items-center gap-2 sm:gap-3">
               {/* Commerce info pill */}
-              <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 bg-slate-100 rounded-xl text-xs border border-slate-200">
+              <Link
+                to="/portal/perfil"
+                className="hidden lg:flex items-center gap-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200/80 rounded-xl text-xs border border-slate-200 transition-colors"
+                title="Ver y editar datos del comercio"
+              >
                 <Store className="w-4 h-4 text-teal-600" />
                 <div className="text-left">
                   <p className="font-bold text-slate-900 leading-none">
@@ -127,7 +139,7 @@ export const CommerceLayout: React.FC<CommerceLayoutProps> = () => {
                     </p>
                   )}
                 </div>
-              </div>
+              </Link>
 
               {/* Cart Button */}
               <Link

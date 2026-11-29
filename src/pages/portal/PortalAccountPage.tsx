@@ -3,6 +3,8 @@ import {
   AlertCircle,
   ArrowDownLeft,
   ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
   DollarSign,
   FileText,
   Loader2,
@@ -16,27 +18,36 @@ import { formatMoney } from '@/lib/money';
 import { services } from '@/services';
 import type { CurrentAccountMovement, CurrentAccountSummary } from '@/types';
 
+const PAGE_SIZE = 10;
+
 export const PortalAccountPage: React.FC = () => {
   const { user } = useAuth();
   const [account, setAccount] = useState<CurrentAccountSummary | null>(null);
   const [movements, setMovements] = useState<CurrentAccountMovement[]>([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalItems, setTotalItems] = useState(0);
+
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const commerceId = user?.commerceId;
 
-  const fetchAccountData = () => {
+  const fetchAccountData = (targetPage = page) => {
     if (!commerceId) return;
     setIsLoading(true);
     setError(null);
 
     Promise.all([
       services.getCurrentAccount(commerceId),
-      services.listAccountMovements(commerceId, { size: 50 }),
+      services.listAccountMovements(commerceId, { page: targetPage, size: PAGE_SIZE }),
     ])
       .then(([accData, movData]) => {
         setAccount(accData);
         setMovements(movData.items);
+        setPage(movData.page);
+        setTotalPages(movData.totalPages);
+        setTotalItems(movData.totalItems);
       })
       .catch((err: any) => {
         setError(err?.message || 'Error al obtener la información de tu cuenta corriente');
@@ -45,8 +56,14 @@ export const PortalAccountPage: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchAccountData();
+    fetchAccountData(0);
   }, [commerceId]);
+
+  const handlePageChange = (newPage: number) => {
+    if (newPage < 0 || newPage >= totalPages || newPage === page) return;
+    setPage(newPage);
+    fetchAccountData(newPage);
+  };
 
   const debt = parseFloat(account?.balance || '0') || 0;
   const limit = parseFloat(account?.creditLimit || '0') || 0;
@@ -68,7 +85,7 @@ export const PortalAccountPage: React.FC = () => {
         </div>
         <button
           type="button"
-          onClick={fetchAccountData}
+          onClick={() => fetchAccountData(page)}
           className="p-2.5 bg-white border border-slate-200 text-slate-600 hover:text-slate-900 rounded-xl shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
           title="Refrescar estado"
         >
@@ -167,11 +184,11 @@ export const PortalAccountPage: React.FC = () => {
                   Extracto de Movimientos
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Historial de compras, acreditación de pagos y ajustes
+                  Historial de compras, acreditación de pagos y notas de ajuste
                 </p>
               </div>
               <span className="text-xs font-bold text-slate-400">
-                {movements.length} movimientos
+                {totalItems} movimientos totales
               </span>
             </div>
 
@@ -247,6 +264,51 @@ export const PortalAccountPage: React.FC = () => {
                     })}
                   </tbody>
                 </table>
+              </div>
+            )}
+
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+              <div className="px-2 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+                <span>
+                  Mostrando movimientos <span className="font-bold">{page * PAGE_SIZE + 1}</span> al{' '}
+                  <span className="font-bold">{Math.min((page + 1) * PAGE_SIZE, totalItems)}</span> de{' '}
+                  <span className="font-bold">{totalItems}</span>
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={page === 0}
+                    onClick={() => handlePageChange(page - 1)}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    title="Página anterior"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  {Array.from({ length: totalPages }).map((_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => handlePageChange(i)}
+                      className={`w-7 h-7 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        i === page
+                          ? 'bg-slate-900 text-white shadow-xs'
+                          : 'border border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {i + 1}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={page >= totalPages - 1}
+                    onClick={() => handlePageChange(page + 1)}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    title="Página siguiente"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             )}
           </div>
