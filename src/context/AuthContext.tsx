@@ -7,38 +7,28 @@ import {
   SESSION_EXPIRED_EVENT,
   setAuthTokens,
 } from '@/api/http';
-import {
-  getDataSourceMode,
-  setDataSourceMode as saveDataSourceMode,
-  STORAGE_KEYS,
-} from '@/config';
-import { demoAdminUser } from '@/mocks/fixtures';
+import { STORAGE_KEYS } from '@/config';
 import type { AppProfile, SessionUser } from '@/types';
 
 type AuthContextType = {
   user: SessionUser | null;
   isAuthenticated: boolean;
   isAdmin: boolean;
-  dataSource: 'demo' | 'api';
-  setDataSource: (mode: 'demo' | 'api') => void;
-  login: (email: string, password?: string) => Promise<void>;
-  loginDemoAdmin: () => void;
+  login: (email: string, password?: string) => Promise<SessionUser>;
   logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [dataSource, setDataSourceState] = useState<'demo' | 'api'>(getDataSourceMode());
-
   const [user, setUser] = useState<SessionUser | null>(() => {
     try {
-      const mode = getDataSourceMode();
       const token = getAuthToken();
 
-      // Si estamos en modo API real pero el token no existe o es de demo, invalidamos sesión previa
-      if (mode === 'api' && (!token || token.startsWith('demo-'))) {
+      // Si el token no existe o es un remanente de demo viejo, invalidamos sesión previa
+      if (!token || token.startsWith('demo-')) {
         clearAuthTokens();
+        localStorage.removeItem(STORAGE_KEYS.SESSION_USER);
         return null;
       }
 
@@ -48,23 +38,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return null;
   });
 
-  const setDataSource = (mode: 'demo' | 'api') => {
-    saveDataSourceMode(mode);
-    setDataSourceState(mode);
-  };
-
   useEffect(() => {
     const token = getAuthToken();
 
-    // Si pasamos a modo API y había un token mock de demo, limpiarlo de inmediato
-    if (dataSource === 'api' && token && token.startsWith('demo-')) {
+    if (token && token.startsWith('demo-')) {
       clearAuthTokens();
+      localStorage.removeItem(STORAGE_KEYS.SESSION_USER);
       setUser(null);
       return;
     }
 
-    // Si estamos en modo API con token válido y sin usuario en memoria, sincronizar perfil con /auth/me
-    if (dataSource === 'api' && token && !user) {
+    // Si hay token válido pero no usuario en memoria, sincronizar perfil con /auth/me
+    if (token && !user) {
       apiRequest<any>('/auth/me')
         .then((profile) => {
           const sessionUser: SessionUser = {
@@ -78,38 +63,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           localStorage.setItem(STORAGE_KEYS.SESSION_USER, JSON.stringify(sessionUser));
         })
         .catch((err) => {
-          // Solo cerramos sesión si la API la rechazó (401) después de intentar renovarla.
-          // Un corte de red no debe desloguear al usuario.
           if (err instanceof ApiError && err.status === 401) {
             clearAuthTokens();
+            localStorage.removeItem(STORAGE_KEYS.SESSION_USER);
             setUser(null);
           }
         });
     }
-  }, [dataSource]);
+  }, []);
 
-  // Si la sesión venció y no se pudo renovar (refresh token vencido o revocado), volvemos al login.
+  // Si la sesión venció y no se pudo renovar, volvemos al login.
   useEffect(() => {
-    const onExpired = () => setUser(null);
+    const onExpired = () => {
+      clearAuthTokens();
+      localStorage.removeItem(STORAGE_KEYS.SESSION_USER);
+      setUser(null);
+    };
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
-  const login = async (email: string, password = '') => {
-    // Si estamos en modo demostración, usamos el fixture local
-    if (dataSource === 'demo') {
-      const adminSession: SessionUser = {
-        ...demoAdminUser,
-        email: email || demoAdminUser.email,
-      };
-      setUser(adminSession);
-      localStorage.setItem(STORAGE_KEYS.SESSION_USER, JSON.stringify(adminSession));
-      setAuthTokens('demo-access-token', 'demo-refresh-token');
-      return;
-    }
-
-    // En modo API Real: siempre autenticamos contra distri-api real
-    // El backend distri-api responde: { tokens: { accessToken, refreshToken, ... }, user: { ... } }
+  const login = async (email: string, password = ''): Promise<SessionUser> => {
+    // Autenticación real contra distri-api
     const res = await apiRequest<{
       tokens?: {
         accessToken: string;
@@ -156,30 +131,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     setUser(sessionUser);
     localStorage.setItem(STORAGE_KEYS.SESSION_USER, JSON.stringify(sessionUser));
-  };
-
-  const loginDemoAdmin = () => {
-    setDataSource('demo');
-    setUser(demoAdminUser);
-    localStorage.setItem(STORAGE_KEYS.SESSION_USER, JSON.stringify(demoAdminUser));
-    setAuthTokens('demo-access-token', 'demo-refresh-token');
+    return sessionUser;
   };
 
   const logout = async () => {
-    if (dataSource === 'api') {
-      try {
-        await apiRequest('/auth/logout', { method: 'POST' });
-      } catch {}
-    }
+    try {
+      await apiRequest('/auth/logout', { method: 'POST' });
+    } catch {}
     clearAuthTokens();
+    localStorage.removeItem(STORAGE_KEYS.SESSION_USER);
     setUser(null);
   };
 
-  // Solo consideramos autenticado si hay usuario Y (en modo API) existe token real
   const currentToken = getAuthToken();
-  const hasValidToken =
-    dataSource === 'demo' ||
-    (Boolean(currentToken) && !currentToken?.startsWith('demo-'));
+  const hasValidToken = Boolean(currentToken) && !currentToken?.startsWith('demo-');
   const isAuthenticated = Boolean(user) && hasValidToken;
   const isAdmin = user?.profile === 'ADMIN' && hasValidToken;
 
@@ -189,10 +154,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         isAuthenticated,
         isAdmin,
-        dataSource,
-        setDataSource,
         login,
-        loginDemoAdmin,
         logout,
       }}
     >

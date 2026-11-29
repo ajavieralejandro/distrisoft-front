@@ -4,21 +4,20 @@ import {
   AlertCircle,
   ArrowLeft,
   Boxes,
-  Database,
   Eye,
   EyeOff,
-  KeyRound,
+  Info,
   Loader2,
   Lock,
   Mail,
   ShieldCheck,
-  Sparkles,
+  Smartphone,
 } from 'lucide-react';
 import { getDefaultApiBaseUrl } from '@/config';
 import { useAuth } from '@/context/AuthContext';
 
 export const LoginPage: React.FC = () => {
-  const { login, loginDemoAdmin, dataSource, setDataSource, isAuthenticated, isAdmin } = useAuth();
+  const { login, logout, isAuthenticated, isAdmin } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -26,6 +25,7 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [clientNotice, setClientNotice] = useState<string | null>(null);
 
   // If already logged in as Admin, redirect cleanly
   React.useEffect(() => {
@@ -37,6 +37,8 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setClientNotice(null);
+
     if (!email.trim()) {
       setError('Ingresá tu correo electrónico');
       return;
@@ -44,18 +46,21 @@ export const LoginPage: React.FC = () => {
 
     setIsLoading(true);
     try {
-      await login(email.trim(), password);
-      navigate('/admin');
+      const sessionUser = await login(email.trim(), password);
+      if (sessionUser.profile === 'ADMIN') {
+        navigate('/admin');
+      } else {
+        // Autenticado con éxito en distri-api pero con perfil COMMERCE (cliente)
+        await logout();
+        setClientNotice(
+          'Esta plataforma web es de acceso exclusivo para la administración mayorista. Como comercio cliente, por favor ingresá a través de la aplicación móvil de Distrisoft para autogestionar tus pedidos y cuenta corriente.'
+        );
+      }
     } catch (err: any) {
       setError(err?.message || 'Error al iniciar sesión. Verificá tus credenciales.');
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleQuickDemoAdmin = () => {
-    loginDemoAdmin();
-    navigate('/admin');
   };
 
   return (
@@ -90,58 +95,19 @@ export const LoginPage: React.FC = () => {
             </p>
           </div>
 
-          {/* Mode Switcher Pill */}
-          <div className="flex items-center justify-center mb-6">
-            <div className="bg-slate-100 p-1 rounded-xl text-xs font-bold inline-flex items-center border border-slate-200">
-              <button
-                type="button"
-                onClick={() => setDataSource('demo')}
-                className={`px-3 py-1 rounded-lg transition-all ${
-                  dataSource === 'demo'
-                    ? 'bg-white text-teal-800 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-700'
-                }`}
-              >
-                Modo Demo
-              </button>
-              <button
-                type="button"
-                onClick={() => setDataSource('api')}
-                className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 ${
-                  dataSource === 'api'
-                    ? 'bg-white text-emerald-800 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-700'
-                }`}
-              >
-                <Database className="w-3 h-3 text-emerald-600" />
-                API Real
-              </button>
-            </div>
-          </div>
-
-          {/* Quick Demo Access Button */}
-          <div className="mb-6">
-            <button
-              type="button"
-              onClick={handleQuickDemoAdmin}
-              className="w-full flex items-center justify-center gap-2.5 py-3 px-4 bg-teal-50 hover:bg-teal-100/80 border border-teal-200 rounded-2xl text-xs font-bold text-teal-900 transition-all cursor-pointer group shadow-xs"
-            >
-              <Sparkles className="w-4 h-4 text-teal-600 group-hover:scale-110 transition-transform" />
-              <span>Entrar directo como Administrador (Demo)</span>
-            </button>
-          </div>
-
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-200" />
-            </div>
-            <div className="relative flex justify-center text-[10px] uppercase font-bold tracking-wider">
-              <span className="bg-white px-3 text-slate-400">O ingresá con email</span>
-            </div>
-          </div>
-
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Aviso especial para clientes */}
+            {clientNotice && (
+              <div className="p-4 bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-2xl flex items-start gap-3 animate-in fade-in">
+                <Smartphone className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
+                <div className="flex-1 space-y-1">
+                  <p className="font-bold text-amber-950">Cuenta de Comercio Cliente</p>
+                  <p className="text-amber-800 leading-relaxed">{clientNotice}</p>
+                </div>
+              </div>
+            )}
+
             {error && (
               <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-start gap-2.5 animate-in fade-in">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
@@ -197,7 +163,7 @@ export const LoginPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-3 text-slate-400 hover:text-slate-600"
+                  className="absolute right-3.5 top-3 text-slate-400 hover:text-slate-600 cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -226,7 +192,7 @@ export const LoginPage: React.FC = () => {
           {/* Test hints */}
           <div className="mt-6 pt-5 border-t border-slate-100 text-center">
             <p className="text-[11px] text-slate-400">
-              Perfil canónico de administración. Para comercios que deseen sumarse, registrarse desde la landing pública.
+              Perfil canónico de administración mayorista. Los comercios clientes deben ingresar desde la app móvil.
             </p>
           </div>
         </div>

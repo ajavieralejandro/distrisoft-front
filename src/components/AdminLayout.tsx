@@ -20,7 +20,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 
 export const AdminLayout: React.FC = () => {
-  const { user, isAdmin, logout, dataSource, setDataSource } = useAuth();
+  const { user, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -203,31 +203,10 @@ export const AdminLayout: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Mode Indicator & Switch Pill */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-bold border border-slate-200">
-              <button
-                onClick={() => setDataSource('demo')}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg transition-all cursor-pointer ${
-                  dataSource === 'demo'
-                    ? 'bg-white text-teal-800 shadow-xs border border-slate-200/80'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full ${dataSource === 'demo' ? 'bg-amber-500' : 'bg-slate-300'}`} />
-                Demo Mocks
-              </button>
-              <button
-                onClick={() => setDataSource('api')}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg transition-all cursor-pointer ${
-                  dataSource === 'api'
-                    ? 'bg-white text-emerald-800 shadow-xs border border-slate-200/80'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full ${dataSource === 'api' ? 'bg-emerald-500' : 'bg-slate-300'}`} />
-                <Database className="w-3.5 h-3.5 text-emerald-600" />
-                API Real
-              </button>
+            <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <Database className="w-3.5 h-3.5 text-emerald-600" />
+              API Conectada
             </div>
           </div>
         </header>

@@ -1,8 +1,6 @@
 import { apiRequest, authFetch } from '@/api/http';
-import { getDefaultApiBaseUrl, getDataSourceMode } from '@/config';
+import { getDefaultApiBaseUrl } from '@/config';
 import { generateIdempotencyKey } from '@/lib/crypto';
-import { mockCurrentAccounts } from '@/services/mock-current-account';
-import { mockStore } from '@/services/mock-store';
 import type {
   AccountingFilterQuery,
   Category,
@@ -213,9 +211,6 @@ function mapApiStockPurchaseBatch(b: any): StockPurchaseBatch {
 export const services = {
   // Categories
   async listCategories(): Promise<Category[]> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.getCategories();
-    }
     const data = await apiRequest<Category[]>('/categories');
     return Array.isArray(data) ? data : [];
   },
@@ -280,11 +275,6 @@ export const services = {
 
   // Products
   async listProducts(categoryId?: string, includeInactive = true): Promise<Product[]> {
-    if (getDataSourceMode() === 'demo') {
-      const list = mockStore.getProducts();
-      const filtered = categoryId ? list.filter((p) => p.categoryId === categoryId) : list;
-      return includeInactive ? filtered : filtered.filter((p) => p.active);
-    }
     const params = new URLSearchParams();
     if (categoryId) params.set('categoryId', categoryId);
     if (includeInactive) params.set('includeInactive', 'true');
@@ -296,9 +286,6 @@ export const services = {
   },
 
   async getProduct(id: string): Promise<Product | null> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.getProduct(id) || null;
-    }
     const res = await apiRequest<any>(`/products/${id}`);
     return res ? mapApiProduct(res) : null;
   },
@@ -318,13 +305,6 @@ export const services = {
     imageUrl?: string;
     active?: boolean;
   }): Promise<Product> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.addProduct({
-        ...data,
-        active: data.active ?? true,
-        imageColor: '#0ea5e9',
-      });
-    }
     const categoryIds =
       data.categoryIds && data.categoryIds.length > 0
         ? data.categoryIds
@@ -352,9 +332,6 @@ export const services = {
   },
 
   async updateProduct(id: string, data: Partial<Product>): Promise<Product> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.updateProduct(id, data);
-    }
     const { price, costPrice, ...rest } = data;
     const body: Record<string, unknown> = { ...rest };
     if (price !== undefined && price !== '') {
@@ -375,12 +352,6 @@ export const services = {
     newStock: number,
     costPrice?: string,
   ): Promise<Product> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.updateProduct(id, {
-        availableStock: newStock,
-        ...(costPrice ? { costPrice } : {}),
-      });
-    }
     const body: Record<string, unknown> = { availableStock: newStock };
     if (costPrice !== undefined && costPrice.trim()) {
       body.costPrice = costPrice.trim();
@@ -460,9 +431,6 @@ export const services = {
 
   // Commerces
   async listCommerces(search?: string): Promise<Commerce[]> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.getCommerces(search);
-    }
     const params = search?.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
     const res = await apiRequest<any>(`/commerces${params}`);
     const items = Array.isArray(res) ? res : res?.items || [];
@@ -470,9 +438,6 @@ export const services = {
   },
 
   async getCommerce(id: string): Promise<Commerce | null> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.getCommerce(id) || null;
-    }
     const res = await apiRequest<any>(`/commerces/${id}`);
     return res ? mapApiCommerce(res) : null;
   },
@@ -489,20 +454,6 @@ export const services = {
     creditLimit?: string;
     branchName?: string;
   }): Promise<Commerce> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.addCommerce({
-        tradeName: data.tradeName,
-        businessName: data.businessName || data.tradeName,
-        taxId: data.taxId,
-        address: data.address,
-        city: data.city,
-        phone: data.phone || '',
-        email: data.email || '',
-        tags: data.tags || [],
-        creditLimit: data.creditLimit || '0.00',
-        branchName: data.branchName,
-      });
-    }
     const res = await apiRequest<any>('/commerces', {
       method: 'POST',
       body: data,
@@ -511,9 +462,6 @@ export const services = {
   },
 
   async updateCommerce(id: string, data: Partial<Commerce>): Promise<Commerce> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.updateCommerce(id, data);
-    }
     const res = await apiRequest<any>(`/commerces/${id}`, {
       method: 'PATCH',
       body: data,
@@ -528,9 +476,6 @@ export const services = {
     commerceId?: string;
     search?: string;
   }): Promise<Order[]> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.getOrders(filters as any);
-    }
     const params = new URLSearchParams();
     if (filters?.status && filters.status !== 'ALL') {
       params.set('status', filters.status);
@@ -546,17 +491,11 @@ export const services = {
   },
 
   async getOrder(id: string): Promise<Order | null> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.getOrder(id) || null;
-    }
     const res = await apiRequest<any>(`/orders/${id}`);
     return res ? mapApiOrder(res) : null;
   },
 
   async createOrderAsAdmin(data: CreateOrderAdminInput): Promise<Order> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.createOrder(data);
-    }
     const key = generateIdempotencyKey();
     const res = await apiRequest<any>('/orders', {
       method: 'POST',
@@ -577,9 +516,6 @@ export const services = {
   },
 
   async updateOrderStatus(id: string, status: OrderStatus): Promise<Order> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.updateOrderStatus(id, status);
-    }
     const res = await apiRequest<any>(`/orders/${id}/status`, {
       method: 'PATCH',
       body: { status },
@@ -588,9 +524,6 @@ export const services = {
   },
 
   async registerCashPayment(orderId: string, amount: string): Promise<Order> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.registerOrderPayment(orderId, amount);
-    }
     const key = generateIdempotencyKey();
     await apiRequest(`/orders/${encodeURIComponent(orderId)}/payments`, {
       method: 'POST',
@@ -606,9 +539,6 @@ export const services = {
     orderId: string,
     paymentAmount?: string,
   ): Promise<Order> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.completeDelivery(orderId, paymentAmount);
-    }
     const key = generateIdempotencyKey();
     const body: any = {};
     if (paymentAmount && Number(paymentAmount) > 0) {
@@ -632,9 +562,6 @@ export const services = {
     search?: string;
     withDebt?: boolean;
   }): Promise<CurrentAccountList> {
-    if (getDataSourceMode() === 'demo') {
-      return mockCurrentAccounts.list(filters?.search, filters?.withDebt);
-    }
     const params = new URLSearchParams({ size: '100' });
     if (filters?.search?.trim()) params.set('search', filters.search.trim());
     if (filters?.withDebt) params.set('withDebt', 'true');
@@ -648,9 +575,6 @@ export const services = {
   },
 
   async getCurrentAccount(commerceId: string): Promise<CurrentAccountSummary> {
-    if (getDataSourceMode() === 'demo') {
-      return mockCurrentAccounts.get(commerceId);
-    }
     const res = await apiRequest<any>(`/current-accounts/${encodeURIComponent(commerceId)}`);
     return mapApiAccountSummary(res);
   },
@@ -661,9 +585,6 @@ export const services = {
   ): Promise<CurrentAccountMovementPage> {
     const page = query.page ?? 0;
     const size = query.size ?? 20;
-    if (getDataSourceMode() === 'demo') {
-      return mockCurrentAccounts.movements(commerceId, page, size, query.kind);
-    }
     const params = new URLSearchParams({ page: String(page), size: String(size) });
     if (query.kind) params.set('type', query.kind);
     if (query.from) params.set('from', query.from);
@@ -684,9 +605,6 @@ export const services = {
     commerceId: string,
     data: { amount: string; method: 'CASH' | 'TRANSFER' | 'CARD'; notes?: string },
   ): Promise<{ movement: CurrentAccountMovement; account: CurrentAccountSummary }> {
-    if (getDataSourceMode() === 'demo') {
-      return mockCurrentAccounts.payment(commerceId, data.amount, data.method, data.notes);
-    }
     const res = await apiRequest<any>(
       `/current-accounts/${encodeURIComponent(commerceId)}/payments`,
       {
@@ -710,9 +628,6 @@ export const services = {
     commerceId: string,
     data: { amount: string; direction: 'DEBIT' | 'CREDIT'; reason: string },
   ): Promise<{ movement: CurrentAccountMovement; account: CurrentAccountSummary }> {
-    if (getDataSourceMode() === 'demo') {
-      return mockCurrentAccounts.adjustment(commerceId, data.amount, data.direction, data.reason);
-    }
     const res = await apiRequest<any>(
       `/current-accounts/${encodeURIComponent(commerceId)}/adjustments`,
       {
@@ -735,11 +650,6 @@ export const services = {
   async getAccountingSummary(
     query?: AccountingFilterQuery,
   ): Promise<FinancialSummary> {
-    if (getDataSourceMode() === 'demo') {
-      const from = query?.from ? new Date(query.from) : undefined;
-      const to = query?.to ? new Date(query.to) : undefined;
-      return mockStore.getAccountingSummary(from || to ? { from, to } : undefined);
-    }
 
     const q = buildAccountingSearchParams(query);
     const res = await apiRequest<any>(`/accounting/summary${q}`);
@@ -779,11 +689,6 @@ export const services = {
   async getAccountingMovements(
     query?: AccountingFilterQuery,
   ): Promise<MovementItem[]> {
-    if (getDataSourceMode() === 'demo') {
-      const from = query?.from ? new Date(query.from) : undefined;
-      const to = query?.to ? new Date(query.to) : undefined;
-      return mockStore.getAccountingMovements(from || to ? { from, to } : undefined);
-    }
 
     const q = buildAccountingSearchParams(query);
     const res = await apiRequest<any[]>(`/accounting/movements${q}`);
@@ -803,11 +708,6 @@ export const services = {
   async getStockPurchases(
     query?: AccountingFilterQuery,
   ): Promise<StockPurchase[]> {
-    if (getDataSourceMode() === 'demo') {
-      const from = query?.from ? new Date(query.from) : undefined;
-      const to = query?.to ? new Date(query.to) : undefined;
-      return mockStore.getStockPurchases(from || to ? { from, to } : undefined);
-    }
 
     const q = buildAccountingSearchParams(query);
     const res = await apiRequest<any[]>(`/accounting/stock-purchases${q}`);
@@ -818,11 +718,6 @@ export const services = {
   async getStockPurchaseBatches(
     query?: AccountingFilterQuery,
   ): Promise<StockPurchaseBatch[]> {
-    if (getDataSourceMode() === 'demo') {
-      const from = query?.from ? new Date(query.from) : undefined;
-      const to = query?.to ? new Date(query.to) : undefined;
-      return mockStore.getStockPurchaseBatches(from || to ? { from, to } : undefined);
-    }
 
     const q = buildAccountingSearchParams(query);
     const res = await apiRequest<any[]>(`/accounting/stock-purchases/batches${q}`);
@@ -837,9 +732,6 @@ export const services = {
     supplierName?: string;
     notes?: string;
   }): Promise<StockPurchase> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.addStockPurchase(data);
-    }
 
     const res = await apiRequest<any>('/accounting/stock-purchases', {
       method: 'POST',
@@ -851,9 +743,6 @@ export const services = {
   async createBulkStockPurchase(
     payload: CreateBulkStockPurchasePayload,
   ): Promise<StockPurchaseBatch> {
-    if (getDataSourceMode() === 'demo') {
-      return mockStore.createBulkStockPurchase(payload);
-    }
 
     const res = await apiRequest<any>('/accounting/stock-purchases/bulk', {
       method: 'POST',
@@ -863,10 +752,6 @@ export const services = {
   },
 
   async downloadBillingPdf(query?: AccountingFilterQuery): Promise<void> {
-    if (getDataSourceMode() === 'demo') {
-      window.print();
-      return;
-    }
 
     const q = buildAccountingSearchParams(query);
     const baseUrl = getDefaultApiBaseUrl().replace(/\/+$/, '');

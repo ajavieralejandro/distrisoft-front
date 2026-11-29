@@ -5,19 +5,13 @@ import {
   Database,
   Globe,
   Loader2,
-  Radio,
   RefreshCw,
-  RotateCcw,
   Server,
-  ShieldAlert,
 } from 'lucide-react';
 import { probeServer } from '@/api/http';
 import { getDefaultApiBaseUrl, resetApiBaseUrl, setApiBaseUrl } from '@/config';
-import { useAuth } from '@/context/AuthContext';
-import { mockStore } from '@/services/mock-store';
 
 export const AdminSettingsPage: React.FC = () => {
-  const { dataSource, setDataSource } = useAuth();
   const [apiUrl, setApiUrlState] = useState(getDefaultApiBaseUrl());
   const [isTesting, setIsTesting] = useState(false);
   const [pingResult, setPingResult] = useState<{
@@ -63,13 +57,6 @@ export const AdminSettingsPage: React.FC = () => {
     setTimeout(() => setSaveMessage(null), 3000);
   };
 
-  const handleResetMocks = () => {
-    if (confirm('¿Restablecer datos de prueba a sus valores originales?')) {
-      mockStore.reset();
-      window.location.reload();
-    }
-  };
-
   return (
     <div className="max-w-4xl space-y-8">
       <div>
@@ -77,76 +64,28 @@ export const AdminSettingsPage: React.FC = () => {
           Configuración y Servidor API
         </h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          Conexión con el backend `distri-api`, diagnóstico de salud y modo de datos
+          Conexión con el backend `distri-api` y diagnóstico de conectividad
         </p>
       </div>
 
-      {/* Mode Selection Card */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="p-3 bg-teal-50 text-teal-700 rounded-2xl">
-            <Radio className="w-6 h-6" />
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-slate-900">Modo de Datos Activo</h3>
-            <p className="text-xs text-slate-500">
-              Elegí si la aplicación interactúa con datos simulados o realiza peticiones reales al backend
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Demo Mode */}
-          <div
-            onClick={() => setDataSource('demo')}
-            className={`p-5 rounded-2xl border-2 transition-all cursor-pointer ${
-              dataSource === 'demo'
-                ? 'border-teal-600 bg-teal-50/40 shadow-xs'
-                : 'border-slate-200 hover:border-slate-300 bg-slate-50/50'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="font-bold text-slate-900 text-sm">Modo Demostración</span>
-              <span
-                className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                  dataSource === 'demo'
-                    ? 'border-teal-600 bg-teal-600 text-white'
-                    : 'border-slate-300'
-                }`}
-              >
-                {dataSource === 'demo' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-              </span>
+      {/* Backend Status Card */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-3 bg-emerald-50 text-emerald-700 rounded-2xl">
+              <Database className="w-6 h-6" />
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Utiliza fixtures y almacenamiento local en el navegador. Ideal para pruebas de diseño y navegación sin necesidad de un backend o base PostgreSQL activa.
-            </p>
-          </div>
-
-          {/* API Real Mode */}
-          <div
-            onClick={() => setDataSource('api')}
-            className={`p-5 rounded-2xl border-2 transition-all cursor-pointer ${
-              dataSource === 'api'
-                ? 'border-emerald-600 bg-emerald-50/40 shadow-xs'
-                : 'border-slate-200 hover:border-slate-300 bg-slate-50/50'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="font-bold text-slate-900 text-sm">Modo API Real (distri-api)</span>
-              <span
-                className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                  dataSource === 'api'
-                    ? 'border-emerald-600 bg-emerald-600 text-white'
-                    : 'border-slate-300'
-                }`}
-              >
-                {dataSource === 'api' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-              </span>
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Modo de Operación</h3>
+              <p className="text-xs text-slate-500">
+                La plataforma opera 100% conectada a la API real
+              </p>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Habla directamente con el servidor NestJS (`distri-api`). Valida JWT, idempotencia de pedidos y transacciones con la base de datos real.
-            </p>
           </div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            distri-api Real
+          </span>
         </div>
       </div>
 
@@ -259,23 +198,6 @@ export const AdminSettingsPage: React.FC = () => {
             </div>
           )}
         </div>
-      </div>
-
-      {/* Reset Fixtures Tool */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h4 className="text-sm font-bold text-slate-900">Restablecer Datos de Demostración</h4>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Restaura las categorías, productos, pedidos y comercios mock originales de Distrisoft.
-          </p>
-        </div>
-        <button
-          onClick={handleResetMocks}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 font-bold text-xs rounded-xl border border-slate-200 transition-colors shrink-0 cursor-pointer"
-        >
-          <RotateCcw className="w-4 h-4" />
-          Restablecer Mocks
-        </button>
       </div>
     </div>
   );
