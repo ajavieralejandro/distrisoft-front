@@ -18,6 +18,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { StatCard } from '@/components/StatCard';
+import { PendingCollectionsModal } from '@/components/PendingCollectionsModal';
 import {
   buildStats,
   STATS_PERIOD_LABEL,
@@ -32,6 +33,9 @@ export const AdminDashboardPage: React.FC = () => {
   const [period, setPeriod] = useState<StatsPeriod>('ALL');
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [currentAccountDebt, setCurrentAccountDebt] = useState('0.00');
+  const [accountsWithDebtCount, setAccountsWithDebtCount] = useState(0);
+  const [showPendingModal, setShowPendingModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,12 +43,17 @@ export const AdminDashboardPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [o, p] = await Promise.all([
+      const [o, p, ca] = await Promise.all([
         services.listOrders(),
         services.listProducts(),
+        services.listCurrentAccounts({ withDebt: true }).catch(() => ({ totalDebt: '0.00', totalItems: 0 })),
       ]);
       setOrders(o);
       setProducts(p);
+      if (ca) {
+        setCurrentAccountDebt(ca.totalDebt || '0.00');
+        setAccountsWithDebtCount(ca.totalItems || 0);
+      }
     } catch (err: any) {
       setError(err?.message || 'Error al cargar datos del panel');
     } finally {
@@ -158,10 +167,11 @@ export const AdminDashboardPage: React.FC = () => {
         <StatCard
           title="Pendiente de Cobro"
           value={formatMoney(stats.outstandingAmount)}
-          subtitle="Saldo pendiente de clientes"
+          subtitle="Cobros y saldos pendientes · Clic para ver y cobrar"
           icon={<CircleDollarSign className="w-5 h-5 text-amber-600" />}
           iconBg="bg-amber-50"
           accentColor="text-amber-700"
+          onClick={() => setShowPendingModal(true)}
         />
       </div>
 
@@ -422,6 +432,16 @@ export const AdminDashboardPage: React.FC = () => {
           </Link>
         </div>
       </div>
+
+      {/* Modal de Cobranzas y Saldos Pendientes */}
+      <PendingCollectionsModal
+        isOpen={showPendingModal}
+        onClose={() => setShowPendingModal(false)}
+        orders={orders}
+        onPaymentRegistered={loadData}
+        totalAccountDebt={currentAccountDebt}
+        accountsWithDebtCount={accountsWithDebtCount}
+      />
     </div>
   );
 };

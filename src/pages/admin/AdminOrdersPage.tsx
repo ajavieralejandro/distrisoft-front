@@ -29,7 +29,7 @@ import {
 import { formatDateTime } from '@/lib/datetime';
 import { formatMoney } from '@/lib/money';
 import { services } from '@/services';
-import type { Order, OrderStatus } from '@/types';
+import type { Order, OrderStatus, PaymentMethod } from '@/types';
 
 export const AdminOrdersPage: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -53,6 +53,7 @@ export const AdminOrdersPage: React.FC = () => {
   // Modals for actions
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('TRANSFER');
 
   const [showDeliveryModal, setShowDeliveryModal] = useState(false);
   const [deliveryCashAmount, setDeliveryCashAmount] = useState('');
@@ -142,7 +143,11 @@ export const AdminOrdersPage: React.FC = () => {
     setIsActionLoading(true);
     setActionError(null);
     try {
-      const updated = await services.registerCashPayment(selectedOrder.id, paymentAmount.trim());
+      const updated = await services.registerOrderPayment(
+        selectedOrder.id,
+        paymentAmount.trim(),
+        paymentMethod,
+      );
       setSelectedOrder(updated);
       setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
       setShowPaymentModal(false);
@@ -677,12 +682,12 @@ export const AdminOrdersPage: React.FC = () => {
         </Modal>
       )}
 
-      {/* Cash Payment Register Modal */}
+      {/* Payment Register Modal */}
       {showPaymentModal && selectedOrder && (
         <Modal
           isOpen={showPaymentModal}
           onClose={() => setShowPaymentModal(false)}
-          title={`Registrar Cobro en Efectivo`}
+          title={`Registrar Cobro`}
           subtitle={
             getOrderDisplay(selectedOrder) !== '—'
               ? `Pedido ${getOrderDisplay(selectedOrder)} (${selectedOrder.commerceName})`
@@ -710,12 +715,28 @@ export const AdminOrdersPage: React.FC = () => {
                 type="number"
                 step="0.01"
                 min="0.01"
+                max={outstandingOf(selectedOrder)}
                 value={paymentAmount}
                 onChange={(e) => setPaymentAmount(e.target.value)}
                 placeholder="Ej: 5000.00"
                 required
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-teal-500 focus:bg-white"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Medio de Pago *
+              </label>
+              <select
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-teal-500 focus:bg-white cursor-pointer"
+              >
+                <option value="TRANSFER">Transferencia bancaria</option>
+                <option value="CASH">Efectivo</option>
+                <option value="CARD">Tarjeta</option>
+              </select>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">

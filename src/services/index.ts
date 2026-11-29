@@ -564,16 +564,24 @@ export const services = {
     return mapApiOrder(res);
   },
 
-  async registerCashPayment(orderId: string, amount: string): Promise<Order> {
+  async registerOrderPayment(
+    orderId: string,
+    amount: string,
+    method: 'CASH' | 'TRANSFER' | 'CARD' = 'CASH',
+  ): Promise<Order> {
     const key = generateIdempotencyKey();
     await apiRequest(`/orders/${encodeURIComponent(orderId)}/payments`, {
       method: 'POST',
       headers: { 'Idempotency-Key': key },
-      body: { amount, method: 'CASH' },
+      body: { amount, method },
     });
     const updated = await this.getOrder(orderId);
     if (!updated) throw new Error('No se pudo recuperar el pedido actualizado');
     return updated;
+  },
+
+  async registerCashPayment(orderId: string, amount: string): Promise<Order> {
+    return this.registerOrderPayment(orderId, amount, 'CASH');
   },
 
   async completeDelivery(
