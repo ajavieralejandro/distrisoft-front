@@ -64,14 +64,24 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegisterModal }) => {
               Sumar mi comercio
             </button>
 
-            {isAuthenticated && isAdmin ? (
-              <button
-                onClick={() => navigate('/admin')}
-                className="inline-flex items-center gap-2 px-4.5 py-2.5 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition-all cursor-pointer"
-              >
-                <ShieldCheck className="w-4 h-4 text-teal-400" />
-                Panel Admin
-              </button>
+            {isAuthenticated ? (
+              isAdmin ? (
+                <button
+                  onClick={() => navigate('/admin')}
+                  className="inline-flex items-center gap-2 px-4.5 py-2.5 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition-all cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4 text-teal-400" />
+                  Panel Admin
+                </button>
+              ) : (
+                <button
+                  onClick={() => navigate('/portal')}
+                  className="inline-flex items-center gap-2 px-4.5 py-2.5 rounded-xl text-sm font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition-all cursor-pointer"
+                >
+                  <Store className="w-4 h-4 text-white" />
+                  Mi Portal
+                </button>
+              )
             ) : (
               <Link
                 to="/login"

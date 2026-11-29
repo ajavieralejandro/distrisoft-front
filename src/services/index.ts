@@ -495,20 +495,31 @@ export const services = {
     return res ? mapApiOrder(res) : null;
   },
 
-  async createOrderAsAdmin(data: CreateOrderAdminInput): Promise<Order> {
+  async createOrder(data: {
+    commerceId?: string;
+    paymentMethod: string;
+    delivery: {
+      mode: 'PICKUP' | 'DELIVERY';
+      recipient?: string;
+      phone?: string;
+      address?: string;
+      city?: string;
+      notes?: string;
+    };
+    items: { productId: string; quantity: number }[];
+    notes?: string;
+  }): Promise<Order> {
     const key = generateIdempotencyKey();
     const res = await apiRequest<any>('/orders', {
       method: 'POST',
       headers: { 'Idempotency-Key': key },
-      body: {
-        commerceId: data.commerceId,
-        paymentMethod: data.paymentMethod,
-        delivery: data.delivery,
-        items: data.items,
-        notes: data.notes || undefined,
-      },
+      body: data,
     });
     return mapApiOrder(res);
+  },
+
+  async createOrderAsAdmin(data: CreateOrderAdminInput): Promise<Order> {
+    return this.createOrder(data);
   },
 
   async createAdminOrder(data: CreateOrderAdminInput): Promise<Order> {

@@ -1,43 +1,63 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AdminLayout } from '@/components/AdminLayout';
+import { CommerceLayout } from '@/components/CommerceLayout';
 import { AuthProvider } from '@/context/AuthContext';
+import { CartProvider } from '@/context/CartContext';
+import { AdminBillingPage } from '@/pages/admin/AdminBillingPage';
 import { AdminCommercesPage } from '@/pages/admin/AdminCommercesPage';
 import { AdminCurrentAccountsPage } from '@/pages/admin/AdminCurrentAccountsPage';
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage';
 import { AdminOrdersPage } from '@/pages/admin/AdminOrdersPage';
 import { AdminProductsPage } from '@/pages/admin/AdminProductsPage';
-import { AdminBillingPage } from '@/pages/admin/AdminBillingPage';
 import { AdminSettingsPage } from '@/pages/admin/AdminSettingsPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
+import { PortalAccountPage } from '@/pages/portal/PortalAccountPage';
+import { PortalCartPage } from '@/pages/portal/PortalCartPage';
+import { PortalCatalogPage } from '@/pages/portal/PortalCatalogPage';
+import { PortalOrdersPage } from '@/pages/portal/PortalOrdersPage';
 
 export function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          {/* Public Landing */}
-          <Route path="/" element={<LandingPage />} />
+      <CartProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Public Landing */}
+            <Route path="/" element={<LandingPage />} />
 
-          {/* Authentication */}
-          <Route path="/login" element={<LoginPage />} />
+            {/* Authentication */}
+            <Route path="/login" element={<LoginPage />} />
 
-          {/* Admin Protected Routes */}
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route index element={<AdminDashboardPage />} />
-            <Route path="pedidos" element={<AdminOrdersPage />} />
-            <Route path="comercios" element={<AdminCommercesPage />} />
-            <Route path="cuentas-corrientes" element={<AdminCurrentAccountsPage />} />
-            <Route path="productos" element={<AdminProductsPage />} />
-            <Route path="facturacion" element={<AdminBillingPage />} />
-            <Route path="configuracion" element={<AdminSettingsPage />} />
-          </Route>
+            {/* Commerce Client Protected Portal */}
+            <Route path="/portal" element={<CommerceLayout />}>
+              <Route index element={<PortalCatalogPage />} />
+              <Route path="catalogo" element={<PortalCatalogPage />} />
+              <Route path="carrito" element={<PortalCartPage />} />
+              <Route path="pedidos" element={<PortalOrdersPage />} />
+              <Route path="cuenta" element={<PortalAccountPage />} />
+            </Route>
 
-          {/* Fallback */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
+            {/* Legacy redirect for /commerce */}
+            <Route path="/commerce/*" element={<Navigate to="/portal" replace />} />
+
+            {/* Admin Protected Routes */}
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<AdminDashboardPage />} />
+              <Route path="pedidos" element={<AdminOrdersPage />} />
+              <Route path="comercios" element={<AdminCommercesPage />} />
+              <Route path="cuentas-corrientes" element={<AdminCurrentAccountsPage />} />
+              <Route path="productos" element={<AdminProductsPage />} />
+              <Route path="facturacion" element={<AdminBillingPage />} />
+              <Route path="configuracion" element={<AdminSettingsPage />} />
+            </Route>
+
+            {/* Fallback */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </CartProvider>
     </AuthProvider>
   );
 }

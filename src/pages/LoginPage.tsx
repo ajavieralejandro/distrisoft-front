@@ -6,18 +6,16 @@ import {
   Boxes,
   Eye,
   EyeOff,
-  Info,
   Loader2,
   Lock,
   Mail,
   ShieldCheck,
-  Smartphone,
 } from 'lucide-react';
 import { getDefaultApiBaseUrl } from '@/config';
 import { useAuth } from '@/context/AuthContext';
 
 export const LoginPage: React.FC = () => {
-  const { login, logout, isAuthenticated, isAdmin } = useAuth();
+  const { user, login, isAuthenticated, isAdmin } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -25,19 +23,21 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [clientNotice, setClientNotice] = useState<string | null>(null);
 
-  // If already logged in as Admin, redirect cleanly
+  // Redirección automática según el perfil de sesión
   React.useEffect(() => {
-    if (isAuthenticated && isAdmin) {
-      navigate('/admin', { replace: true });
+    if (isAuthenticated) {
+      if (isAdmin) {
+        navigate('/admin', { replace: true });
+      } else if (user?.profile === 'COMMERCE') {
+        navigate('/portal', { replace: true });
+      }
     }
-  }, [isAuthenticated, isAdmin, navigate]);
+  }, [isAuthenticated, isAdmin, user, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setClientNotice(null);
 
     if (!email.trim()) {
       setError('Ingresá tu correo electrónico');
@@ -49,12 +49,8 @@ export const LoginPage: React.FC = () => {
       const sessionUser = await login(email.trim(), password);
       if (sessionUser.profile === 'ADMIN') {
         navigate('/admin');
-      } else {
-        // Autenticado con éxito en distri-api pero con perfil COMMERCE (cliente)
-        await logout();
-        setClientNotice(
-          'Esta plataforma web es de acceso exclusivo para la administración mayorista. Como comercio cliente, por favor ingresá a través de la aplicación móvil de Distrisoft para autogestionar tus pedidos y cuenta corriente.'
-        );
+      } else if (sessionUser.profile === 'COMMERCE') {
+        navigate('/portal');
       }
     } catch (err: any) {
       setError(err?.message || 'Error al iniciar sesión. Verificá tus credenciales.');
@@ -91,23 +87,12 @@ export const LoginPage: React.FC = () => {
               Distrisoft Panel
             </h2>
             <p className="text-xs text-slate-500 mt-1 font-medium">
-              Acceso a la plataforma administrativa mayorista
+              Acceso a la plataforma mayorista y portal de clientes
             </p>
           </div>
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Aviso especial para clientes */}
-            {clientNotice && (
-              <div className="p-4 bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-2xl flex items-start gap-3 animate-in fade-in">
-                <Smartphone className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
-                <div className="flex-1 space-y-1">
-                  <p className="font-bold text-amber-950">Cuenta de Comercio Cliente</p>
-                  <p className="text-amber-800 leading-relaxed">{clientNotice}</p>
-                </div>
-              </div>
-            )}
-
             {error && (
               <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-start gap-2.5 animate-in fade-in">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
@@ -140,7 +125,7 @@ export const LoginPage: React.FC = () => {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@pruebas.distrisoft.local"
+                  placeholder="admin@distrisoft.com o comercio@distrisoft.com"
                   required
                   className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-teal-500 focus:bg-white transition-colors"
                 />
@@ -192,7 +177,7 @@ export const LoginPage: React.FC = () => {
           {/* Test hints */}
           <div className="mt-6 pt-5 border-t border-slate-100 text-center">
             <p className="text-[11px] text-slate-400">
-              Perfil canónico de administración mayorista. Los comercios clientes deben ingresar desde la app móvil.
+              Ingreso unificado para administración mayorista y comercios clientes.
             </p>
           </div>
         </div>
