@@ -13,6 +13,7 @@ import {
   Settings,
   ShoppingBag,
   Store,
+  Truck,
   User,
   Wallet,
   X,
@@ -45,6 +46,12 @@ export const AdminLayout: React.FC = () => {
       to: '/admin/pedidos',
       label: 'Pedidos',
       icon: <ShoppingBag className="w-5 h-5" />,
+      end: false,
+    },
+    {
+      to: '/admin/reparto',
+      label: 'Repartición y Rutas',
+      icon: <Truck className="w-5 h-5" />,
       end: false,
     },
     {

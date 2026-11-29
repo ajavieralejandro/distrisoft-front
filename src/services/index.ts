@@ -18,6 +18,7 @@ import type {
   OrderStatus,
   Product,
   ProductExcelImportSummary,
+  RouteManifest,
   StockPurchase,
   StockPurchaseBatch,
 } from '@/types';
@@ -163,7 +164,13 @@ function mapApiOrder(o: any): Order {
     paidAmount: extractAmount(o.paidAmount, '0.00'),
     paymentMethod: o.paymentMethod || null,
     observations: o.observations || o.notes || null,
-    delivery: o.delivery || { mode: 'PICKUP' },
+    delivery: o.delivery
+      ? {
+          ...o.delivery,
+          latitude: o.delivery.latitude ?? o.commerce?.latitude ?? null,
+          longitude: o.delivery.longitude ?? o.commerce?.longitude ?? null,
+        }
+      : { mode: 'PICKUP', latitude: null, longitude: null },
     shippingCost: extractAmount(o.shippingCost, undefined),
     items: Array.isArray(o.items)
       ? o.items.map((i: any) => ({
@@ -604,6 +611,30 @@ export const services = {
     const updated = await this.getOrder(orderId);
     if (!updated) throw new Error('No se pudo recuperar el pedido actualizado');
     return updated;
+  },
+
+  async getDeliveryPool(page = 0, size = 100): Promise<{ items: Order[]; totalItems: number; totalPages: number }> {
+    const res = await apiRequest<any>(`/delivery/pool?page=${page}&size=${size}`);
+    return {
+      items: Array.isArray(res?.items) ? res.items.map(mapApiOrder) : [],
+      totalItems: Number(res?.totalItems ?? 0),
+      totalPages: Number(res?.totalPages ?? 0),
+    };
+  },
+
+  async generateRouteManifest(orderIds: string[]): Promise<RouteManifest> {
+    const res = await apiRequest<RouteManifest>('/delivery/routes/manifest', {
+      method: 'POST',
+      body: { orderIds },
+    });
+    return res;
+  },
+
+  async updateCommerceLocation(commerceId: string, coords: { latitude: number; longitude: number }): Promise<void> {
+    await apiRequest(`/commerces/${encodeURIComponent(commerceId)}/location`, {
+      method: 'PATCH',
+      body: coords,
+    });
   },
 
   // Cuenta corriente

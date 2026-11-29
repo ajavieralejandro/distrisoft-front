@@ -8,6 +8,7 @@ import { AdminBillingPage } from '@/pages/admin/AdminBillingPage';
 import { AdminCommercesPage } from '@/pages/admin/AdminCommercesPage';
 import { AdminCurrentAccountsPage } from '@/pages/admin/AdminCurrentAccountsPage';
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage';
+import { AdminDistributionPage } from '@/pages/admin/AdminDistributionPage';
 import { AdminOrdersPage } from '@/pages/admin/AdminOrdersPage';
 import { AdminProductsPage } from '@/pages/admin/AdminProductsPage';
 import { AdminSettingsPage } from '@/pages/admin/AdminSettingsPage';
@@ -48,6 +49,7 @@ export function App() {
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboardPage />} />
               <Route path="pedidos" element={<AdminOrdersPage />} />
+              <Route path="reparto" element={<AdminDistributionPage />} />
               <Route path="comercios" element={<AdminCommercesPage />} />
               <Route path="cuentas-corrientes" element={<AdminCurrentAccountsPage />} />
               <Route path="productos" element={<AdminProductsPage />} />

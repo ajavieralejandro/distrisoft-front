@@ -86,6 +86,8 @@ export type DeliverySnapshot = {
   address?: string;
   city?: string;
   references?: string;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export type Order = {
@@ -102,6 +104,46 @@ export type Order = {
   observations?: string | null;
   delivery: DeliverySnapshot;
   shippingCost?: string;
+};
+
+export type LoadItem = {
+  productId: string;
+  sku: string;
+  name: string;
+  unit: ProductUnit;
+  totalQuantity: number;
+  ordersCount: number;
+};
+
+export type DeliveryStop = {
+  stopNumber: number;
+  orderId: string;
+  orderNumber: string;
+  commerceId: string;
+  commerceName: string;
+  address: string | null;
+  city: string | null;
+  references: string | null;
+  phone: string | null;
+  recipient: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  total: { amount: string; formatted: string };
+  toCollect: { amount: string; formatted: string };
+  paymentMethod: PaymentMethod | null;
+  paymentStatus: 'UNPAID' | 'PARTIAL' | 'PAID';
+  itemsCount: number;
+};
+
+export type RouteManifest = {
+  summary: {
+    totalOrders: number;
+    totalUnits: number;
+    totalAmount: { amount: string; formatted: string };
+    totalToCollect: { amount: string; formatted: string };
+  };
+  loadItems: LoadItem[];
+  stops: DeliveryStop[];
 };
 
 export type StockPurchase = {
