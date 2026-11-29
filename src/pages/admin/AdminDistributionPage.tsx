@@ -9,6 +9,7 @@ import {
   Clock,
   ExternalLink,
   Info,
+  Loader2,
   MapPin,
   Navigation,
   Package,
@@ -22,6 +23,7 @@ import {
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
+import { Modal } from '@/components/Modal';
 import { OrderStatusBadge, PaymentStatusBadge } from '@/components/Badge';
 import { outstandingOf, paymentStatusOf } from '@/domain/payment';
 import { formatDateTime } from '@/lib/datetime';
@@ -42,6 +44,11 @@ export const AdminDistributionPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'CARGA' | 'RUTA'>('CARGA');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'CONFIRMED' | 'PREPARING'>('ALL');
+
+  // Load to truck modal & confirmation states
+  const [showLoadModal, setShowLoadModal] = useState(false);
+  const [isDispatching, setIsDispatching] = useState(false);
+  const [loadSuccessBanner, setLoadSuccessBanner] = useState<string | null>(null);
 
   // Map DOM reference
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -239,6 +246,31 @@ export const AdminDistributionPage: React.FC = () => {
     window.print();
   };
 
+  const handleConfirmLoadToTruck = async () => {
+    setIsDispatching(true);
+    try {
+      const confirmedOrders = selectedOrdersList.filter((o) => o.status === 'CONFIRMED');
+      if (confirmedOrders.length > 0) {
+        await Promise.all(
+          confirmedOrders.map((o) => services.updateOrderStatus(o.id, 'PREPARING')),
+        );
+      }
+      setShowLoadModal(false);
+      setLoadSuccessBanner(
+        `¡Se procesaron ${selectedOrdersList.length} pedidos para la camioneta! ${
+          confirmedOrders.length > 0
+            ? `${confirmedOrders.length} pasaron a estado En Preparación.`
+            : 'Los pedidos ya estaban preparados para salida.'
+        }`,
+      );
+      await loadDeliveryOrders();
+    } catch (err: any) {
+      alert(err?.message || 'Error al actualizar pedidos a preparación');
+    } finally {
+      setIsDispatching(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Banner / Title */}
@@ -284,6 +316,29 @@ export const AdminDistributionPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {loadSuccessBanner && (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between text-emerald-900 text-sm">
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            <span className="font-semibold">{loadSuccessBanner}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handlePrint}
+              className="px-3 py-1 bg-white border border-emerald-300 text-emerald-800 rounded-lg text-xs font-bold shadow-xs hover:bg-emerald-100 cursor-pointer"
+            >
+              Imprimir Hoja
+            </button>
+            <button
+              onClick={() => setLoadSuccessBanner(null)}
+              className="p-1 text-emerald-600 hover:text-emerald-800 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-center justify-between text-rose-800 text-sm">
@@ -494,6 +549,15 @@ export const AdminDistributionPage: React.FC = () => {
               </div>
             ) : (
               <>
+                {/* Primary Action Button: Proceder a Cargar en Camioneta */}
+                <button
+                  onClick={() => setShowLoadModal(true)}
+                  className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-teal-600 hover:bg-teal-700 text-white font-black text-xs sm:text-sm rounded-xl shadow-md shadow-teal-700/20 transition-all cursor-pointer"
+                >
+                  <Truck className="w-4 h-4" />
+                  <span>Proceder a Cargar en la Camioneta ({selectedOrderIds.size})</span>
+                </button>
+
                 {/* Summary Metrics of the Route */}
                 {manifest && (
                   <div className="grid grid-cols-2 gap-2.5">
@@ -634,6 +698,100 @@ export const AdminDistributionPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Confirmation Modal: Load to Truck */}
+      {showLoadModal && (
+        <Modal
+          isOpen={showLoadModal}
+          onClose={() => setShowLoadModal(false)}
+          title="Confirmar Carga en la Camioneta"
+          subtitle="Preparación y despacho de pedidos seleccionados para entrega"
+          maxWidth="lg"
+        >
+          <div className="space-y-4">
+            <div className="p-4 bg-teal-50/70 border border-teal-200 rounded-xl space-y-2">
+              <div className="flex items-center gap-2 text-teal-900 font-bold text-sm">
+                <Truck className="w-5 h-5 text-teal-700" />
+                <span>Resumen de la Carga</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+                <div className="bg-white p-2.5 rounded-lg border border-teal-100">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">Pedidos</span>
+                  <span className="text-base font-black text-slate-800">{selectedOrdersList.length}</span>
+                </div>
+                <div className="bg-white p-2.5 rounded-lg border border-teal-100">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">Bultos / Unidades</span>
+                  <span className="text-base font-black text-emerald-700">{manifest?.summary.totalUnits ?? 0}</span>
+                </div>
+                <div className="bg-white p-2.5 rounded-lg border border-teal-100">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">A Cobrar en Ruta</span>
+                  <span className="text-base font-black text-amber-700">{manifest?.summary.totalToCollect.formatted ?? '$ 0,00'}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="text-xs text-slate-600 space-y-1.5">
+              <p>
+                Al confirmar, los pedidos seleccionados que estén en estado <b>Confirmado</b> pasarán automáticamente al estado <b>En Preparación</b> (cargados en la camioneta).
+              </p>
+              <p className="text-slate-400">
+                La mercadería queda asignada al chofer de reparto para su posterior entrega.
+              </p>
+            </div>
+
+            <div className="border border-slate-200 rounded-xl max-h-48 overflow-y-auto divide-y divide-slate-100">
+              {selectedOrdersList.map((ord, idx) => (
+                <div key={ord.id} className="p-2.5 flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <span className="font-bold text-slate-800 truncate block">{ord.commerceName}</span>
+                      <span className="text-[10px] text-slate-400 truncate block">
+                        {ord.delivery.address || 'Sin dirección'}, {ord.delivery.city || ''}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="font-bold text-slate-700 block">{formatMoney(ord.total)}</span>
+                    <span className="text-[10px] text-slate-400">{ord.items.length} ítems</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowLoadModal(false)}
+                disabled={isDispatching}
+                className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-xl text-xs sm:text-sm cursor-pointer disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmLoadToTruck}
+                disabled={isDispatching}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl text-xs sm:text-sm transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+              >
+                {isDispatching ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Cargando en Camioneta...</span>
+                  </>
+                ) : (
+                  <>
+                    <Truck className="w-4 h-4" />
+                    <span>Confirmar Carga en Camioneta</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };

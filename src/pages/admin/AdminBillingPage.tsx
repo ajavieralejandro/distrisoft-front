@@ -93,6 +93,14 @@ export const AdminBillingPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
 
+  // Excel Export Modal State
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportScope, setExportScope] = useState<'DAY' | 'MONTH' | 'RANGE'>('DAY');
+  const [exportDate, setExportDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [exportMonth, setExportMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [exportFrom, setExportFrom] = useState(() => new Date().toISOString().split('T')[0]);
+  const [exportTo, setExportTo] = useState(() => new Date().toISOString().split('T')[0]);
+
   // Active tabs
   const [activeTab, setActiveTab] = useState<
     'BREAKDOWN' | 'MOVEMENTS' | 'PURCHASES'
@@ -202,10 +210,43 @@ export const AdminBillingPage: React.FC = () => {
     }
   };
 
-  const handleDownloadExcel = async () => {
+  const handleExecuteExportExcel = async (e: React.FormEvent) => {
+    e.preventDefault();
     setIsExcelDownloading(true);
     try {
-      await services.downloadBillingExcel(buildActiveQuery());
+      const query: Record<string, string> = {};
+      if (exportScope === 'DAY') {
+        if (!exportDate) {
+          alert('Por favor seleccioná una fecha');
+          setIsExcelDownloading(false);
+          return;
+        }
+        query.date = exportDate;
+      } else if (exportScope === 'MONTH') {
+        if (!exportMonth) {
+          alert('Por favor seleccioná un mes');
+          setIsExcelDownloading(false);
+          return;
+        }
+        query.month = exportMonth;
+      } else if (exportScope === 'RANGE') {
+        if (!exportFrom || !exportTo) {
+          alert('Por favor seleccioná fecha desde y hasta');
+          setIsExcelDownloading(false);
+          return;
+        }
+        if (exportFrom > exportTo) {
+          alert('La fecha inicial no puede ser posterior a la fecha final');
+          setIsExcelDownloading(false);
+          return;
+        }
+        query.from = exportFrom;
+        query.to = exportTo;
+      }
+
+      await services.downloadBillingExcel(query);
+      setShowExportModal(false);
+      showNotice('Reporte Excel generado y descargado correctamente');
     } catch (err: any) {
       alert(err?.message || 'Error al descargar Excel de facturación');
     } finally {
@@ -461,10 +502,10 @@ export const AdminBillingPage: React.FC = () => {
           </button>
 
           <button
-            onClick={handleDownloadExcel}
+            onClick={() => setShowExportModal(true)}
             disabled={isExcelDownloading}
             className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-            title="Exportar Excel (.xlsx) acotado únicamente al día, mes o período seleccionado"
+            title="Exportar reporte de facturación a Excel (.xlsx)"
           >
             {isExcelDownloading ? (
               <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
@@ -1700,6 +1741,168 @@ export const AdminBillingPage: React.FC = () => {
                 className="px-6 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl transition-colors cursor-pointer"
               >
                 {isSubmittingPurchase ? 'Asentando...' : 'Asentar Egreso y Sumar Stock'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Export to Excel Modal */}
+      {showExportModal && (
+        <Modal
+          isOpen={showExportModal}
+          onClose={() => setShowExportModal(false)}
+          title="Exportar Facturación a Excel"
+          subtitle="Seleccioná el alcance temporal para generar la planilla .xlsx"
+          maxWidth="md"
+        >
+          <form onSubmit={handleExecuteExportExcel} className="space-y-5">
+            <div className="space-y-3">
+              {/* Opción 1: Día */}
+              <label
+                className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                  exportScope === 'DAY'
+                    ? 'border-emerald-500 bg-emerald-50/50 ring-1 ring-emerald-400'
+                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="exportScope"
+                  value="DAY"
+                  checked={exportScope === 'DAY'}
+                  onChange={() => setExportScope('DAY')}
+                  className="mt-1 text-emerald-600 focus:ring-emerald-500"
+                />
+                <div className="flex-1">
+                  <div className="font-bold text-slate-800 text-sm">
+                    Exportar día
+                  </div>
+                  <p className="text-xs text-slate-500 mb-2">
+                    Genera el reporte de movimientos financieros de una fecha específica.
+                  </p>
+                  {exportScope === 'DAY' && (
+                    <input
+                      type="date"
+                      value={exportDate}
+                      onChange={(e) => setExportDate(e.target.value)}
+                      required
+                      className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-500"
+                    />
+                  )}
+                </div>
+              </label>
+
+              {/* Opción 2: Mes */}
+              <label
+                className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                  exportScope === 'MONTH'
+                    ? 'border-emerald-500 bg-emerald-50/50 ring-1 ring-emerald-400'
+                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="exportScope"
+                  value="MONTH"
+                  checked={exportScope === 'MONTH'}
+                  onChange={() => setExportScope('MONTH')}
+                  className="mt-1 text-emerald-600 focus:ring-emerald-500"
+                />
+                <div className="flex-1">
+                  <div className="font-bold text-slate-800 text-sm">
+                    Exportar mes actual o puntual
+                  </div>
+                  <p className="text-xs text-slate-500 mb-2">
+                    Consolida todas las operaciones y movimientos del mes seleccionado.
+                  </p>
+                  {exportScope === 'MONTH' && (
+                    <input
+                      type="month"
+                      value={exportMonth}
+                      onChange={(e) => setExportMonth(e.target.value)}
+                      required
+                      className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-500"
+                    />
+                  )}
+                </div>
+              </label>
+
+              {/* Opción 3: Rango personalizado */}
+              <label
+                className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                  exportScope === 'RANGE'
+                    ? 'border-emerald-500 bg-emerald-50/50 ring-1 ring-emerald-400'
+                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="exportScope"
+                  value="RANGE"
+                  checked={exportScope === 'RANGE'}
+                  onChange={() => setExportScope('RANGE')}
+                  className="mt-1 text-emerald-600 focus:ring-emerald-500"
+                />
+                <div className="flex-1">
+                  <div className="font-bold text-slate-800 text-sm">
+                    Exportar rango seleccionado
+                  </div>
+                  <p className="text-xs text-slate-500 mb-2">
+                    Define un período personalizado con fecha desde y hasta.
+                  </p>
+                  {exportScope === 'RANGE' && (
+                    <div className="grid grid-cols-2 gap-2 mt-1">
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block mb-0.5">Desde</span>
+                        <input
+                          type="date"
+                          value={exportFrom}
+                          onChange={(e) => setExportFrom(e.target.value)}
+                          required
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-500"
+                        />
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block mb-0.5">Hasta</span>
+                        <input
+                          type="date"
+                          value={exportTo}
+                          onChange={(e) => setExportTo(e.target.value)}
+                          required
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-500"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </label>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-xl text-xs sm:text-sm cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isExcelDownloading}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs sm:text-sm transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+              >
+                {isExcelDownloading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Generando planilla...</span>
+                  </>
+                ) : (
+                  <>
+                    <FileSpreadsheet className="w-4 h-4" />
+                    <span>Descargar Planilla Excel</span>
+                  </>
+                )}
               </button>
             </div>
           </form>
