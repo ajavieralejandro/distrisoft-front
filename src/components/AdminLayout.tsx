@@ -10,7 +10,6 @@ import {
   Menu,
   Package,
   Receipt,
-  Settings,
   ShoppingBag,
   Store,
   Truck,
@@ -76,12 +75,6 @@ export const AdminLayout: React.FC = () => {
       to: '/admin/facturacion',
       label: 'Facturación y Caja',
       icon: <Receipt className="w-5 h-5" />,
-      end: false,
-    },
-    {
-      to: '/admin/configuracion',
-      label: 'Servidor y API',
-      icon: <Settings className="w-5 h-5" />,
       end: false,
     },
   ];

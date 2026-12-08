@@ -70,11 +70,6 @@ export const Footer: React.FC = () => {
                   Supervisión de Pedidos
                 </Link>
               </li>
-              <li>
-                <Link to="/admin/configuracion" className="hover:text-teal-400 transition-colors">
-                  Estado de Conexión API
-                </Link>
-              </li>
             </ul>
           </div>
 

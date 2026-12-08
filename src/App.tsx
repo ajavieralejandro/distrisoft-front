@@ -11,7 +11,6 @@ import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage';
 import { AdminDistributionPage } from '@/pages/admin/AdminDistributionPage';
 import { AdminOrdersPage } from '@/pages/admin/AdminOrdersPage';
 import { AdminProductsPage } from '@/pages/admin/AdminProductsPage';
-import { AdminSettingsPage } from '@/pages/admin/AdminSettingsPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { PortalAccountPage } from '@/pages/portal/PortalAccountPage';
@@ -54,7 +53,6 @@ export function App() {
               <Route path="cuentas-corrientes" element={<AdminCurrentAccountsPage />} />
               <Route path="productos" element={<AdminProductsPage />} />
               <Route path="facturacion" element={<AdminBillingPage />} />
-              <Route path="configuracion" element={<AdminSettingsPage />} />
             </Route>
 
             {/* Fallback */}
