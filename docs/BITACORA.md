@@ -12,17 +12,16 @@
 |---|---|
 | **Repositorio remoto** | `https://github.com/ajavieralejandro/distrisoft-front.git` |
 | **Rama activa** | `master` (tracking `origin/master`) |
-| **Último commit** | `a605105` (2026-12-08) — `chore(admin): remove AdminSettingsPage and server config links for production deploy` |
-| **Working tree** | **Con cambios WIP sin commitear** (3 archivos modificados: `AdminProductsPage.tsx`, `src/services/index.ts`, `src/types/index.ts`) |
+| **Último commit** | `6b03fc3` (2026-12-13) + módulo de Repartición y Rutas (`DISPATCHED`, Viajes, Stock en Transporte, Vehículos y Repartidores) |
+| **Working tree** | Limpio tras commit y push en `origin/master` |
 | **Stack** | React 19.3 · Vite 8.3 · TypeScript ~7.0 · Tailwind CSS 4.3 · React Router 7 · Leaflet 1.9 · Lucide · `oxlint` |
 | **Fuente de datos** | **100% API real** (`VITE_DATA_SOURCE=api`, sistema mock eliminado en `c273be1`) |
 | **API producción/pruebas** | `https://distrisoft.duckdns.org:8443/api` (`.env.production` / `.env.example`) |
 
 ### Validación verificada (2026-12-13)
-- `npx tsc -b --noEmit`: **PASS** (0 errores).
-- `npm run lint` (`oxlint`): **FALLA — 1 error + 74 warnings**.
-  - Error bloqueante: `react-hooks/rules-of-hooks` en `src/components/CommerceLayout.tsx:38` (`useEffect` llamado condicionalmente).
-  - Warnings principales: `react(set-state-in-effect)`, `react-hooks(exhaustive-deps)`, `no-unused-vars`, `react(only-export-components)`.
+- `npm run build` (`tsc -b && vite build`): **PASS** (0 errores, build en ~2 s).
+- `npx oxlint` sobre archivos nuevos/modificados de Repartición y Rutas + Pedidos: **0 errores**.
+- `npm run lint` global (`oxlint`): persiste 1 error preexistente en `src/components/CommerceLayout.tsx:38` (`useEffect` condicional).
 - **Tests automatizados:** **0** (no hay runner ni archivos de test configurados en `package.json`).
 
 ---
@@ -35,8 +34,13 @@
 
 ### Consola Administrativa (`/admin`, rol `ADMIN`)
 - `/admin` — `AdminDashboardPage`: KPIs, resumen comercial y modal interactivo de cobranzas pendientes con registro directo de pagos.
-- `/admin/pedidos` — `AdminOrdersPage`: gestión de pedidos, estados, pagos y carga de pedidos para clientes.
-- `/admin/reparto` — `AdminDistributionPage`: distribución y logística con mapa Leaflet, selección de rutas, manifiesto y flujo de carga a camión.
+- `/admin/pedidos` — `AdminOrdersPage`: gestión de pedidos (incluye estado `DISPATCHED` / Despachado, viaje activo e historial de eventos/intentos fallidos), cobros y carga de pedidos para clientes.
+- `/admin/reparto` — `DistributionLayout` (módulo **Repartición y Rutas** con sub-navegación):
+  - `/admin/reparto` — `AdminDistributionPage`: mapa Leaflet, selección de pool y carga en camioneta creando viaje persistente (`CONFIRMED`/`PREPARING` → `DISPATCHED`) con asignación opcional de vehículo y chofer.
+  - `/admin/reparto/viajes` — `AdminTripsPage`: listado y detalle de viajes, puntos de despacho (paradas), checklist persistente, stock por viaje, entrega con cobro, registro de intento fallido (devuelve a sucursal `PREPARING`) y cierre liberando vehículo.
+  - `/admin/reparto/stock-transito` — `AdminStockInTransitPage`: control de stock arriba de cada transporte/viaje y consolidado por producto vs. depósito.
+  - `/admin/reparto/vehiculos` — `AdminVehiclesPage`: gestión de flota con estado `Disponible` / `En reparto` y vínculo a viaje activo.
+  - `/admin/reparto/repartidores` — `AdminDriversPage`: alta y emisión/restablecimiento de credenciales para cuentas `DRIVER`.
 - `/admin/comercios` — `AdminCommercesPage`: ABM de comercios, geolocalización, límite de crédito y credenciales.
 - `/admin/cuentas-corrientes` — `AdminCurrentAccountsPage`: saldos, movimientos, pagos a cuenta y ajustes.
 - `/admin/productos` — `AdminProductsPage`: catálogo, categorías, stock, costos/márgenes, import/export Excel *(+ WIP visibilidad/soft-delete/bulk actions/paginación)*.
@@ -53,16 +57,22 @@
 
 ## 3. Trabajo en Curso Sin Commitear (WIP)
 
-- **Feature:** Gestión avanzada de productos sincronizada con el WIP de `distri-api`.
-- **Archivos modificados:**
-  - `src/pages/admin/AdminProductsPage.tsx` (+1239/-376 líneas): paginación del lado servidor, filtros por visibilidad (`all`/`visible`/`hidden`) y estado de stock (`in_stock`/`low_stock`/`out_of_stock`), contadores, toggle de visibilidad, borrado inteligente (hard/soft) y barra de acciones masivas (`HIDE`, `SHOW`, `DELETE`).
-  - `src/services/index.ts`: `listProductsPaginated`, `updateProductVisibility`, `deleteProduct`, `bulkProductAction` y mapeo de `isVisible`.
-  - `src/types/index.ts`: tipos `PaginatedProductsResponse`, `DeleteProductResponse`, `BulkProductAction`, `BulkProductActionResponse` y filtros.
-- **Dependencia de despliegue:** Requiere que `distri-api` tenga desplegado su WIP correspondiente (`PATCH /products/:id/visibility`, `POST /products/bulk-action`, `DELETE /products/:id`, migración `product_soft_delete`).
+- Ninguno pendiente. Tanto el catálogo avanzado (`6b03fc3`) como el módulo integral de Repartición y Rutas quedaron commiteados y pusheados en `origin/master`.
 
 ---
 
 ## 4. Registro Cronológico de Cambios
+
+### 2026-12-13 — Módulo integral de Repartición y Rutas: `DISPATCHED`, Viajes, Stock en Transporte, Vehículos y Repartidores
+- **Tipo:** `feat`
+- **Rutas / Pantallas:** `/admin/pedidos`, `/admin/reparto`, `/admin/reparto/viajes`, `/admin/reparto/stock-transito`, `/admin/reparto/vehiculos`, `/admin/reparto/repartidores`
+- **Cambios:**
+  - Soporte de estado `DISPATCHED` ("Despachado"), referencia a viaje activo e historial de eventos (incluyendo intentos fallidos de entrega) en `AdminOrdersPage.tsx`, `Badge.tsx`, `types/index.ts` y `services/index.ts`.
+  - Nuevo `DistributionLayout.tsx` con barra de navegación interna dentro de **Repartición y Rutas**.
+  - `AdminDistributionPage.tsx`: al confirmar carga en camioneta crea un viaje persistente (`POST /delivery/trips`) pasando los pedidos a `DISPATCHED` con selección opcional de vehículo `AVAILABLE` y repartidor `DRIVER`.
+  - Nuevas pantallas `AdminTripsPage.tsx` (paradas, checklist persistente, entregar/cobrar, marcar no entregado con motivo, asignar, salir y finalizar viaje), `AdminStockInTransitPage.tsx` (stock por transporte y consolidado por producto vs. depósito), `AdminVehiclesPage.tsx` (flota `AVAILABLE`/`IN_DELIVERY`) y `AdminDriversPage.tsx` (alta y credenciales de repartidores).
+- **Dependencias API:** `distri-api` commit `591b3d8` + migración `20261213120000_delivery_trips_vehicles_driver_role`.
+- **Verificación:** `npm run build` (`tsc -b && vite build`) **PASS** · `oxlint` sobre archivos tocados: **0 errores**.
 
 ### 2026-12-13 — Inicialización de bitácora y auditoría técnica
 - Verificado `tsc -b --noEmit` en verde; detectado error de `oxlint` en `CommerceLayout.tsx:38` y ausencia de suite de tests.

@@ -1,4 +1,4 @@
-export type AppProfile = 'ADMIN' | 'COMMERCE';
+export type AppProfile = 'ADMIN' | 'COMMERCE' | 'DRIVER';
 
 export type ProductUnit = 'UNIT' | 'PACK' | 'BOX';
 
@@ -14,8 +14,19 @@ export type OrderStatus =
   | 'PENDING'
   | 'CONFIRMED'
   | 'PREPARING'
+  | 'DISPATCHED'
   | 'DELIVERED'
   | 'CANCELLED';
+
+export type VehicleStatus = 'AVAILABLE' | 'IN_DELIVERY';
+
+export type DeliveryTripStatus =
+  | 'LOADING'
+  | 'IN_TRANSIT'
+  | 'COMPLETED'
+  | 'CANCELLED';
+
+export type DeliveryTripStopStatus = 'PENDING' | 'DELIVERED' | 'FAILED';
 
 export type Category = {
   id: string;
@@ -139,6 +150,25 @@ export type DeliverySnapshot = {
   longitude?: number | null;
 };
 
+export type OrderActiveTripRef = {
+  id: string;
+  number: string;
+  status: DeliveryTripStatus;
+  vehicleId: string | null;
+  vehicleName: string | null;
+  driverId: string | null;
+  driverName: string | null;
+};
+
+export type OrderHistoryEvent = {
+  id: string;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  userId: string;
+  note: string | null;
+  createdAt: string;
+};
+
 export type Order = {
   id: string;
   orderNumber?: string;
@@ -153,6 +183,8 @@ export type Order = {
   observations?: string | null;
   delivery: DeliverySnapshot;
   shippingCost?: string;
+  activeTrip?: OrderActiveTripRef | null;
+  history?: OrderHistoryEvent[];
 };
 
 export type LoadItem = {
@@ -377,4 +409,201 @@ export type CurrentAccountMovementPage = {
   page: number;
   totalItems: number;
   totalPages: number;
+};
+
+// Vehículos, Repartidores, Viajes y Stock en Transporte
+export type Vehicle = {
+  id: string;
+  name: string;
+  plate: string | null;
+  notes: string | null;
+  status: VehicleStatus;
+  active: boolean;
+  activeTrip: {
+    id: string;
+    number: string;
+    status: string;
+  } | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DriverUser = {
+  id: string;
+  displayName: string;
+  email: string;
+  activeTrip: {
+    id: string;
+    number: string;
+    status: string;
+  } | null;
+  createdAt: string;
+};
+
+export type DriverCredentials = {
+  email: string;
+  password: string;
+  displayName: string;
+  created: boolean;
+};
+
+export type TripLoadStockItem = {
+  productId: string;
+  sku: string;
+  name: string;
+  unit: ProductUnit;
+  loadedQuantity: number;
+  deliveredQuantity: number;
+  onVehicleQuantity: number;
+  returnedQuantity: number;
+  ordersCount: number;
+  checked: boolean;
+  checkedAt: string | null;
+};
+
+export type TripStop = {
+  id: string;
+  stopNumber: number;
+  status: DeliveryTripStopStatus;
+  failureReason: string | null;
+  deliveredAt: string | null;
+  failedAt: string | null;
+  orderId: string;
+  orderNumber: string;
+  orderStatus: OrderStatus;
+  commerceId: string;
+  commerceName: string;
+  address: string | null;
+  city: string | null;
+  references: string | null;
+  phone: string | null;
+  recipient: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  total: string;
+  paidAmount: string;
+  toCollect: string;
+  paymentMethod: PaymentMethod | 'CURRENT_ACCOUNT' | null;
+  paymentStatus: PaymentStatus;
+  itemsCount: number;
+};
+
+export type DeliveryTripSummary = {
+  id: string;
+  number: string;
+  status: DeliveryTripStatus;
+  vehicle: {
+    id: string;
+    name: string;
+    plate: string | null;
+    status: VehicleStatus;
+  } | null;
+  vehicleLabel: string | null;
+  driver: {
+    id: string;
+    displayName: string;
+    email: string;
+  } | null;
+  driverName: string | null;
+  notes: string | null;
+  dispatchedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  counts: {
+    totalStops: number;
+    pendingStops: number;
+    deliveredStops: number;
+    failedStops: number;
+    totalUnitsLoaded: number;
+    unitsOnVehicle: number;
+    unitsDelivered: number;
+    unitsReturned: number;
+  };
+  totals: {
+    totalAmount: string;
+    totalToCollect: string;
+    collectedDuringTrip: string;
+    collectedByMethod: {
+      CASH: string;
+      TRANSFER: string;
+      CARD: string;
+      CURRENT_ACCOUNT: string;
+    };
+  };
+};
+
+export type DeliveryTripDetail = DeliveryTripSummary & {
+  loadItems: TripLoadStockItem[];
+  stops: TripStop[];
+};
+
+export type DeliveryTripPage = {
+  items: DeliveryTripSummary[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+};
+
+export type StockInTransitSummary = {
+  activeTripsCount: number;
+  totalUnitsOnVehicles: number;
+  totalUnitsReturning: number;
+  byTransport: {
+    tripId: string;
+    tripNumber: string;
+    status: DeliveryTripStatus;
+    vehicleId: string | null;
+    vehicleName: string | null;
+    vehiclePlate: string | null;
+    driverId: string | null;
+    driverName: string | null;
+    pendingStops: number;
+    failedStops: number;
+    unitsOnVehicle: number;
+    unitsReturning: number;
+    products: {
+      productId: string;
+      sku: string;
+      name: string;
+      unit: ProductUnit;
+      onVehicleQuantity: number;
+      returnedQuantity: number;
+    }[];
+  }[];
+  byProduct: {
+    productId: string;
+    sku: string;
+    name: string;
+    unit: ProductUnit;
+    warehouseStock: number;
+    totalOnVehicles: number;
+    totalReturning: number;
+    trips: {
+      tripId: string;
+      tripNumber: string;
+      vehicleName: string | null;
+      driverName: string | null;
+      onVehicleQuantity: number;
+      returnedQuantity: number;
+    }[];
+  }[];
+};
+
+export type CreateTripPayload = {
+  orderIds: string[];
+  vehicleId?: string;
+  vehicleLabel?: string;
+  driverId?: string;
+  driverName?: string;
+  notes?: string;
+  departImmediately?: boolean;
+};
+
+export type AssignTripPayload = {
+  vehicleId?: string | null;
+  vehicleLabel?: string | null;
+  driverId?: string | null;
+  driverName?: string | null;
 };

@@ -57,6 +57,8 @@ export const AdminOrdersPage: React.FC = () => {
 
   const [showDeliveryModal, setShowDeliveryModal] = useState(false);
   const [deliveryCashAmount, setDeliveryCashAmount] = useState('');
+  const [deliveryPaymentMethod, setDeliveryPaymentMethod] =
+    useState<PaymentMethod>('CASH');
 
   // Create Order Modal for Admin
   const [showCreateOrderModal, setShowCreateOrderModal] = useState(false);
@@ -168,6 +170,7 @@ export const AdminOrdersPage: React.FC = () => {
       const updated = await services.completeDelivery(
         selectedOrder.id,
         deliveryCashAmount.trim() || undefined,
+        deliveryPaymentMethod,
       );
       setSelectedOrder(updated);
       setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
@@ -221,6 +224,7 @@ export const AdminOrdersPage: React.FC = () => {
             { id: 'PENDING', label: 'Pendientes' },
             { id: 'CONFIRMED', label: 'Confirmados' },
             { id: 'PREPARING', label: 'En Preparación' },
+            { id: 'DISPATCHED', label: 'Despachados' },
             { id: 'DELIVERED', label: 'Entregados' },
             { id: 'CANCELLED', label: 'Cancelados' },
           ].map((tab) => (
@@ -612,6 +616,48 @@ export const AdminOrdersPage: React.FC = () => {
               )}
             </div>
 
+            {/* Active Trip Banner */}
+            {selectedOrder.activeTrip && (
+              <div className="p-3.5 bg-sky-50 border border-sky-200 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-sky-900">
+                <div className="flex items-center gap-2 font-bold">
+                  <Truck className="w-4 h-4 text-sky-600 shrink-0" />
+                  <span>Cargado en viaje {selectedOrder.activeTrip.number}</span>
+                </div>
+                <div className="text-sky-700 font-medium">
+                  {selectedOrder.activeTrip.vehicleName
+                    ? `Transporte: ${selectedOrder.activeTrip.vehicleName}`
+                    : 'Sin vehículo asignado'}
+                  {selectedOrder.activeTrip.driverName
+                    ? ` · Chofer: ${selectedOrder.activeTrip.driverName}`
+                    : ''}
+                </div>
+              </div>
+            )}
+
+            {/* Order History / Delivery Attempts */}
+            {selectedOrder.history && selectedOrder.history.length > 0 && (
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                  Historial del Pedido ({selectedOrder.history.length})
+                </h4>
+                <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-48 overflow-y-auto bg-white">
+                  {[...selectedOrder.history].reverse().map((ev) => (
+                    <div key={ev.id} className="p-2.5 text-xs space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <OrderStatusBadge status={ev.toStatus} />
+                        <span className="text-[11px] text-slate-400">
+                          {formatDateTime(ev.createdAt)}
+                        </span>
+                      </div>
+                      {ev.note && (
+                        <p className="text-slate-700 font-medium">{ev.note}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Action Bar / Status Transitions */}
             <div className="pt-2 border-t border-slate-200 space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -639,19 +685,22 @@ export const AdminOrdersPage: React.FC = () => {
                   </button>
                 )}
 
-                {selectedOrder.status !== 'DELIVERED' && selectedOrder.status !== 'CANCELLED' && (
-                  <button
-                    onClick={() => {
-                      setDeliveryCashAmount(outstandingOf(selectedOrder));
-                      setShowDeliveryModal(true);
-                    }}
-                    disabled={isActionLoading}
-                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                  >
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    Completar Entrega
-                  </button>
-                )}
+                {selectedOrder.status !== 'PENDING' &&
+                  selectedOrder.status !== 'DELIVERED' &&
+                  selectedOrder.status !== 'CANCELLED' && (
+                    <button
+                      onClick={() => {
+                        setDeliveryCashAmount(outstandingOf(selectedOrder));
+                        setDeliveryPaymentMethod('CASH');
+                        setShowDeliveryModal(true);
+                      }}
+                      disabled={isActionLoading}
+                      className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      Completar Entrega
+                    </button>
+                  )}
 
                 {Number(outstandingOf(selectedOrder)) > 0 && selectedOrder.status !== 'CANCELLED' && (
                   <button
@@ -779,7 +828,7 @@ export const AdminOrdersPage: React.FC = () => {
 
             <div>
               <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">
-                Cobro en efectivo contra entrega (opcional)
+                Cobro contra entrega (opcional)
               </label>
               <input
                 type="number"
@@ -794,6 +843,25 @@ export const AdminOrdersPage: React.FC = () => {
                 Saldo pendiente actual: {formatMoney(outstandingOf(selectedOrder))}
               </span>
             </div>
+
+            {Number(deliveryCashAmount) > 0 && (
+              <div>
+                <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">
+                  Medio de pago
+                </label>
+                <select
+                  value={deliveryPaymentMethod}
+                  onChange={(e) =>
+                    setDeliveryPaymentMethod(e.target.value as PaymentMethod)
+                  }
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-teal-500 focus:bg-white cursor-pointer"
+                >
+                  <option value="CASH">Efectivo</option>
+                  <option value="TRANSFER">Transferencia bancaria</option>
+                  <option value="CARD">Tarjeta</option>
+                </select>
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
               <button

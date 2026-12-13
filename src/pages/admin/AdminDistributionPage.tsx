@@ -1,22 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  Building2,
-  Calendar,
-  Check,
   CheckCircle2,
-  ChevronRight,
-  Clock,
   ExternalLink,
-  Info,
   Loader2,
   MapPin,
-  Navigation,
   Package,
   Printer,
   RefreshCw,
   Search,
-  ShoppingCart,
   Truck,
   X,
 } from 'lucide-react';
@@ -26,15 +19,15 @@ import 'leaflet/dist/leaflet.css';
 import { Modal } from '@/components/Modal';
 import { OrderStatusBadge, PaymentStatusBadge } from '@/components/Badge';
 import { outstandingOf, paymentStatusOf } from '@/domain/payment';
-import { formatDateTime } from '@/lib/datetime';
 import { formatMoney } from '@/lib/money';
 import { services } from '@/services';
-import type { Order, RouteManifest } from '@/types';
+import type { DriverUser, Order, RouteManifest, Vehicle } from '@/types';
 
 // Default center: Ciudad Autónoma de Buenos Aires
 const DEFAULT_CENTER: [number, number] = [-34.6037, -58.3816];
 
 export const AdminDistributionPage: React.FC = () => {
+  const navigate = useNavigate();
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(new Set());
   const [manifest, setManifest] = useState<RouteManifest | null>(null);
@@ -45,10 +38,24 @@ export const AdminDistributionPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'CARGA' | 'RUTA'>('CARGA');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'CONFIRMED' | 'PREPARING'>('ALL');
 
-  // Load to truck modal & confirmation states
+  // Load to truck modal & trip creation states
   const [showLoadModal, setShowLoadModal] = useState(false);
   const [isDispatching, setIsDispatching] = useState(false);
-  const [loadSuccessBanner, setLoadSuccessBanner] = useState<string | null>(null);
+  const [dispatchError, setDispatchError] = useState<string | null>(null);
+  const [loadSuccessBanner, setLoadSuccessBanner] = useState<{
+    message: string;
+    tripId: string;
+    tripNumber: string;
+  } | null>(null);
+
+  const [availableVehicles, setAvailableVehicles] = useState<Vehicle[]>([]);
+  const [drivers, setDrivers] = useState<DriverUser[]>([]);
+  const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const [vehicleLabel, setVehicleLabel] = useState('');
+  const [selectedDriverId, setSelectedDriverId] = useState('');
+  const [driverName, setDriverName] = useState('');
+  const [tripNotes, setTripNotes] = useState('');
+  const [departImmediately, setDepartImmediately] = useState(false);
 
   // Map DOM reference
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -246,26 +253,60 @@ export const AdminDistributionPage: React.FC = () => {
     window.print();
   };
 
-  const handleConfirmLoadToTruck = async () => {
-    setIsDispatching(true);
+  const openLoadModal = async () => {
+    setDispatchError(null);
+    setSelectedVehicleId('');
+    setVehicleLabel('');
+    setSelectedDriverId('');
+    setDriverName('');
+    setTripNotes('');
+    setDepartImmediately(false);
+    setShowLoadModal(true);
+
     try {
-      const confirmedOrders = selectedOrdersList.filter((o) => o.status === 'CONFIRMED');
-      if (confirmedOrders.length > 0) {
-        await Promise.all(
-          confirmedOrders.map((o) => services.updateOrderStatus(o.id, 'PREPARING')),
-        );
-      }
+      const [vehiclesRes, driversRes] = await Promise.all([
+        services.listVehicles({ status: 'AVAILABLE' }),
+        services.listDrivers(),
+      ]);
+      setAvailableVehicles(vehiclesRes);
+      setDrivers(driversRes);
+    } catch {
+      // Opcional: si falla la carga auxiliar, igual se puede crear el viaje sin asignar
+    }
+  };
+
+  const handleConfirmLoadToTruck = async () => {
+    const orderedIds = Array.from(selectedOrderIds);
+    if (orderedIds.length === 0) return;
+
+    setIsDispatching(true);
+    setDispatchError(null);
+    try {
+      const trip = await services.createTrip({
+        orderIds: orderedIds,
+        vehicleId: selectedVehicleId || undefined,
+        vehicleLabel: !selectedVehicleId && vehicleLabel.trim() ? vehicleLabel.trim() : undefined,
+        driverId: selectedDriverId || undefined,
+        driverName: !selectedDriverId && driverName.trim() ? driverName.trim() : undefined,
+        notes: tripNotes.trim() || undefined,
+        departImmediately,
+      });
+
       setShowLoadModal(false);
-      setLoadSuccessBanner(
-        `¡Se procesaron ${selectedOrdersList.length} pedidos para la camioneta! ${
-          confirmedOrders.length > 0
-            ? `${confirmedOrders.length} pasaron a estado En Preparación.`
-            : 'Los pedidos ya estaban preparados para salida.'
+      setSelectedOrderIds(new Set());
+      setManifest(null);
+      setLoadSuccessBanner({
+        message: `Viaje ${trip.number} creado: ${orderedIds.length} ${
+          orderedIds.length === 1 ? 'pedido pasó' : 'pedidos pasaron'
+        } a estado Despachado.${
+          trip.vehicle ? ` Vehículo ${trip.vehicle.name} ahora figura En reparto.` : ''
         }`,
-      );
+        tripId: trip.id,
+        tripNumber: trip.number,
+      });
       await loadDeliveryOrders();
     } catch (err: any) {
-      alert(err?.message || 'Error al actualizar pedidos a preparación');
+      setDispatchError(err?.message || 'Error al cargar pedidos en la camioneta');
     } finally {
       setIsDispatching(false);
     }
@@ -273,22 +314,15 @@ export const AdminDistributionPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Top Banner / Title */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Top summary bar & refresh */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 bg-teal-50 text-teal-700 rounded-xl">
-              <Truck className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-                Módulo de Repartición y Rutas
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500">
-                Planificación de envíos, mapa de distribución y hoja de carga para la camioneta
-              </p>
-            </div>
-          </div>
+          <h2 className="text-base font-black text-slate-900">
+            Planificación y Carga en Camioneta
+          </h2>
+          <p className="text-xs text-slate-500">
+            Seleccioná pedidos confirmados o en preparación. Al cargarlos, pasan automáticamente a Despachado.
+          </p>
         </div>
 
         {/* Global summary badges & refresh */}
@@ -300,7 +334,7 @@ export const AdminDistributionPage: React.FC = () => {
             </div>
             <div className="h-8 w-px bg-slate-200" />
             <div>
-              <span className="text-teal-600 block font-bold">En Camioneta</span>
+              <span className="text-teal-600 block font-bold">A Cargar</span>
               <span className="font-black text-teal-800 text-sm">
                 {selectedOrderIds.size} {selectedOrderIds.size === 1 ? 'pedido' : 'pedidos'}
               </span>
@@ -318,17 +352,20 @@ export const AdminDistributionPage: React.FC = () => {
       </div>
 
       {loadSuccessBanner && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between text-emerald-900 text-sm">
+        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-emerald-900 text-sm">
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span className="font-semibold">{loadSuccessBanner}</span>
+            <span className="font-semibold text-xs sm:text-sm">{loadSuccessBanner.message}</span>
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={handlePrint}
-              className="px-3 py-1 bg-white border border-emerald-300 text-emerald-800 rounded-lg text-xs font-bold shadow-xs hover:bg-emerald-100 cursor-pointer"
+              onClick={() =>
+                navigate(`/admin/reparto/viajes?tripId=${loadSuccessBanner.tripId}`)
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer"
             >
-              Imprimir Hoja
+              <span>Ver {loadSuccessBanner.tripNumber}</span>
+              <ExternalLink className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => setLoadSuccessBanner(null)}
@@ -551,7 +588,7 @@ export const AdminDistributionPage: React.FC = () => {
               <>
                 {/* Primary Action Button: Proceder a Cargar en Camioneta */}
                 <button
-                  onClick={() => setShowLoadModal(true)}
+                  onClick={() => void openLoadModal()}
                   className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-teal-600 hover:bg-teal-700 text-white font-black text-xs sm:text-sm rounded-xl shadow-md shadow-teal-700/20 transition-all cursor-pointer"
                 >
                   <Truck className="w-4 h-4" />
@@ -730,13 +767,98 @@ export const AdminDistributionPage: React.FC = () => {
               </div>
             </div>
 
+            {dispatchError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{dispatchError}</span>
+              </div>
+            )}
+
             <div className="text-xs text-slate-600 space-y-1.5">
               <p>
-                Al confirmar, los pedidos seleccionados que estén en estado <b>Confirmado</b> pasarán automáticamente al estado <b>En Preparación</b> (cargados en la camioneta).
+                Al confirmar, se creará un <b>Viaje</b> y todos los pedidos seleccionados pasarán
+                automáticamente de <b>Confirmado / En Preparación</b> al estado <b>Despachado</b>.
               </p>
               <p className="text-slate-400">
-                La mercadería queda asignada al chofer de reparto para su posterior entrega.
+                La asignación de vehículo y repartidor es opcional: podés dejarlos sin asignar y
+                completarlos luego desde la sección Viajes.
               </p>
+            </div>
+
+            {/* Asignación opcional de vehículo y chofer */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1.5">
+                <label className="block font-bold uppercase tracking-wider text-slate-700">
+                  Vehículo disponible (opcional)
+                </label>
+                <select
+                  value={selectedVehicleId}
+                  onChange={(e) => setSelectedVehicleId(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold focus:outline-none focus:border-teal-500 focus:bg-white"
+                >
+                  <option value="">Sin vehículo asignado</option>
+                  {availableVehicles.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name} {v.plate ? `(${v.plate})` : ''}
+                    </option>
+                  ))}
+                </select>
+                {!selectedVehicleId && (
+                  <input
+                    type="text"
+                    value={vehicleLabel}
+                    onChange={(e) => setVehicleLabel(e.target.value)}
+                    placeholder="O etiqueta libre (ej: Flete externo)"
+                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-teal-500"
+                  />
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block font-bold uppercase tracking-wider text-slate-700">
+                  Repartidor (opcional)
+                </label>
+                <select
+                  value={selectedDriverId}
+                  onChange={(e) => setSelectedDriverId(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold focus:outline-none focus:border-teal-500 focus:bg-white"
+                >
+                  <option value="">Sin chofer asignado</option>
+                  {drivers.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.displayName} ({d.email})
+                    </option>
+                  ))}
+                </select>
+                {!selectedDriverId && (
+                  <input
+                    type="text"
+                    value={driverName}
+                    onChange={(e) => setDriverName(e.target.value)}
+                    placeholder="O nombre de chofer eventual"
+                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-teal-500"
+                  />
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <input
+                type="text"
+                value={tripNotes}
+                onChange={(e) => setTripNotes(e.target.value)}
+                placeholder="Notas del viaje (opcional, ej: Zona Norte turno mañana)"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-teal-500 focus:bg-white"
+              />
+              <label className="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={departImmediately}
+                  onChange={(e) => setDepartImmediately(e.target.checked)}
+                  className="rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                />
+                Iniciar viaje inmediatamente (estado En viaje)
+              </label>
             </div>
 
             <div className="border border-slate-200 rounded-xl max-h-48 overflow-y-auto divide-y divide-slate-100">

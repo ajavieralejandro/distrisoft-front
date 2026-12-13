@@ -3,30 +3,42 @@ import { getDefaultApiBaseUrl } from '@/config';
 import { generateIdempotencyKey } from '@/lib/crypto';
 import type {
   AccountingFilterQuery,
+  AssignTripPayload,
   BulkProductAction,
   BulkProductActionResponse,
   Category,
   Commerce,
   CreateBulkStockPurchasePayload,
   CreateOrderAdminInput,
+  CreateTripPayload,
   CurrentAccountList,
   CurrentAccountMovement,
   CurrentAccountMovementPage,
   CurrentAccountSummary,
   AccountMovementKind,
   DeleteProductResponse,
+  DeliveryTripDetail,
+  DeliveryTripPage,
+  DeliveryTripStatus,
+  DeliveryTripSummary,
+  DriverCredentials,
+  DriverUser,
   FinancialSummary,
   MovementItem,
   Order,
   OrderStatus,
   PaginatedProductsResponse,
+  PaymentMethod,
   Product,
   ProductExcelImportSummary,
   ProductStockStatusFilter,
   ProductVisibilityFilter,
   RouteManifest,
+  StockInTransitSummary,
   StockPurchase,
   StockPurchaseBatch,
+  Vehicle,
+  VehicleStatus,
 } from '@/types';
 
 /**
@@ -182,6 +194,8 @@ function mapApiOrder(o: any): Order {
         }
       : { mode: 'PICKUP', latitude: null, longitude: null },
     shippingCost: extractAmount(o.shippingCost, undefined),
+    activeTrip: o.activeTrip ?? null,
+    history: Array.isArray(o.history) ? o.history : [],
     items: Array.isArray(o.items)
       ? o.items.map((i: any) => ({
           productId: i.productId,
@@ -222,6 +236,53 @@ function mapApiStockPurchaseBatch(b: any): StockPurchaseBatch {
     totalCost: extractAmount(b.totalCost, '0.00'),
     createdAt: b.createdAt || new Date().toISOString(),
     items: Array.isArray(b.items) ? b.items.map(mapApiStockPurchase) : [],
+  };
+}
+
+function mapApiTripSummary(t: any): DeliveryTripSummary {
+  return {
+    id: t.id,
+    number: t.number,
+    status: t.status,
+    vehicle: t.vehicle ?? null,
+    vehicleLabel: t.vehicleLabel ?? null,
+    driver: t.driver ?? null,
+    driverName: t.driverName ?? null,
+    notes: t.notes ?? null,
+    dispatchedAt: t.dispatchedAt ?? null,
+    completedAt: t.completedAt ?? null,
+    createdAt: t.createdAt,
+    updatedAt: t.updatedAt,
+    counts: t.counts,
+    totals: {
+      totalAmount: extractAmount(t.totals?.totalAmount, '0.00'),
+      totalToCollect: extractAmount(t.totals?.totalToCollect, '0.00'),
+      collectedDuringTrip: extractAmount(t.totals?.collectedDuringTrip, '0.00'),
+      collectedByMethod: {
+        CASH: extractAmount(t.totals?.collectedByMethod?.CASH, '0.00'),
+        TRANSFER: extractAmount(t.totals?.collectedByMethod?.TRANSFER, '0.00'),
+        CARD: extractAmount(t.totals?.collectedByMethod?.CARD, '0.00'),
+        CURRENT_ACCOUNT: extractAmount(
+          t.totals?.collectedByMethod?.CURRENT_ACCOUNT,
+          '0.00',
+        ),
+      },
+    },
+  };
+}
+
+function mapApiTripDetail(t: any): DeliveryTripDetail {
+  return {
+    ...mapApiTripSummary(t),
+    loadItems: Array.isArray(t.loadItems) ? t.loadItems : [],
+    stops: Array.isArray(t.stops)
+      ? t.stops.map((s: any) => ({
+          ...s,
+          total: extractAmount(s.total, '0.00'),
+          paidAmount: extractAmount(s.paidAmount, '0.00'),
+          toCollect: extractAmount(s.toCollect, '0.00'),
+        }))
+      : [],
   };
 }
 
@@ -692,13 +753,14 @@ export const services = {
   async completeDelivery(
     orderId: string,
     paymentAmount?: string,
+    method: PaymentMethod = 'CASH',
   ): Promise<Order> {
     const key = generateIdempotencyKey();
     const body: any = {};
     if (paymentAmount && Number(paymentAmount) > 0) {
       body.payment = {
-        amount: paymentAmount,
-        method: 'CASH',
+        amount: toApiAmount(paymentAmount),
+        method,
       };
     }
     await apiRequest(`/delivery/orders/${encodeURIComponent(orderId)}/complete`, {
@@ -726,6 +788,210 @@ export const services = {
       body: { orderIds },
     });
     return res;
+  },
+
+  // --- Vehículos ---
+  async listVehicles(filters?: {
+    status?: VehicleStatus;
+    includeInactive?: boolean;
+  }): Promise<Vehicle[]> {
+    const params = new URLSearchParams();
+    if (filters?.status) params.set('status', filters.status);
+    if (filters?.includeInactive) params.set('includeInactive', 'true');
+    const q = params.toString() ? `?${params.toString()}` : '';
+    const res = await apiRequest<Vehicle[]>(`/delivery/vehicles${q}`);
+    return Array.isArray(res) ? res : [];
+  },
+
+  async createVehicle(data: {
+    name: string;
+    plate?: string;
+    notes?: string;
+  }): Promise<Vehicle> {
+    return apiRequest<Vehicle>('/delivery/vehicles', {
+      method: 'POST',
+      body: data,
+    });
+  },
+
+  async updateVehicle(
+    id: string,
+    data: {
+      name?: string;
+      plate?: string | null;
+      notes?: string | null;
+      status?: VehicleStatus;
+      active?: boolean;
+    },
+  ): Promise<Vehicle> {
+    return apiRequest<Vehicle>(`/delivery/vehicles/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: data,
+    });
+  },
+
+  // --- Repartidores (DRIVER) ---
+  async listDrivers(): Promise<DriverUser[]> {
+    const res = await apiRequest<DriverUser[]>('/delivery/drivers');
+    return Array.isArray(res) ? res : [];
+  },
+
+  async createDriver(data: {
+    displayName: string;
+    email: string;
+    password?: string;
+  }): Promise<{ driver: DriverUser; credentials: DriverCredentials }> {
+    return apiRequest<{ driver: DriverUser; credentials: DriverCredentials }>(
+      '/delivery/drivers',
+      {
+        method: 'POST',
+        body: data,
+      },
+    );
+  },
+
+  async issueDriverCredentials(
+    driverId: string,
+    data: { displayName?: string; email?: string; password?: string } = {},
+  ): Promise<DriverCredentials> {
+    return apiRequest<DriverCredentials>(
+      `/delivery/drivers/${encodeURIComponent(driverId)}/credentials`,
+      {
+        method: 'POST',
+        body: data,
+      },
+    );
+  },
+
+  // --- Viajes y Stock en Transporte ---
+  async listTrips(filters?: {
+    page?: number;
+    size?: number;
+    status?: DeliveryTripStatus | 'ALL';
+    driverId?: string;
+    vehicleId?: string;
+  }): Promise<DeliveryTripPage> {
+    const params = new URLSearchParams({
+      page: String(filters?.page ?? 0),
+      size: String(filters?.size ?? 30),
+    });
+    if (filters?.status && filters.status !== 'ALL') {
+      params.set('status', filters.status);
+    }
+    if (filters?.driverId) params.set('driverId', filters.driverId);
+    if (filters?.vehicleId) params.set('vehicleId', filters.vehicleId);
+    const res = await apiRequest<any>(`/delivery/trips?${params.toString()}`);
+    return {
+      items: Array.isArray(res?.items) ? res.items.map(mapApiTripSummary) : [],
+      page: Number(res?.page ?? 0),
+      size: Number(res?.size ?? 30),
+      totalItems: Number(res?.totalItems ?? 0),
+      totalPages: Number(res?.totalPages ?? 0),
+    };
+  },
+
+  async getTrip(id: string): Promise<DeliveryTripDetail> {
+    const res = await apiRequest<any>(`/delivery/trips/${encodeURIComponent(id)}`);
+    return mapApiTripDetail(res);
+  },
+
+  async createTrip(payload: CreateTripPayload): Promise<DeliveryTripDetail> {
+    const key = generateIdempotencyKey();
+    const res = await apiRequest<any>('/delivery/trips', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': key },
+      body: payload,
+    });
+    return mapApiTripDetail(res);
+  },
+
+  async addOrdersToTrip(tripId: string, orderIds: string[]): Promise<DeliveryTripDetail> {
+    const res = await apiRequest<any>(
+      `/delivery/trips/${encodeURIComponent(tripId)}/orders`,
+      {
+        method: 'POST',
+        body: { orderIds },
+      },
+    );
+    return mapApiTripDetail(res);
+  },
+
+  async removeOrderFromTrip(tripId: string, orderId: string): Promise<DeliveryTripDetail> {
+    const res = await apiRequest<any>(
+      `/delivery/trips/${encodeURIComponent(tripId)}/orders/${encodeURIComponent(orderId)}`,
+      {
+        method: 'DELETE',
+      },
+    );
+    return mapApiTripDetail(res);
+  },
+
+  async assignTrip(tripId: string, payload: AssignTripPayload): Promise<DeliveryTripDetail> {
+    const res = await apiRequest<any>(
+      `/delivery/trips/${encodeURIComponent(tripId)}/assign`,
+      {
+        method: 'PATCH',
+        body: payload,
+      },
+    );
+    return mapApiTripDetail(res);
+  },
+
+  async updateTripLoadCheck(
+    tripId: string,
+    items: { productId: string; checked: boolean }[],
+  ): Promise<DeliveryTripDetail> {
+    const res = await apiRequest<any>(
+      `/delivery/trips/${encodeURIComponent(tripId)}/load-check`,
+      {
+        method: 'PATCH',
+        body: { items },
+      },
+    );
+    return mapApiTripDetail(res);
+  },
+
+  async departTrip(tripId: string): Promise<DeliveryTripDetail> {
+    const res = await apiRequest<any>(
+      `/delivery/trips/${encodeURIComponent(tripId)}/depart`,
+      { method: 'PATCH' },
+    );
+    return mapApiTripDetail(res);
+  },
+
+  async failTripStop(
+    tripId: string,
+    orderId: string,
+    reason: string,
+  ): Promise<DeliveryTripDetail> {
+    const res = await apiRequest<any>(
+      `/delivery/trips/${encodeURIComponent(tripId)}/stops/${encodeURIComponent(orderId)}/fail`,
+      {
+        method: 'POST',
+        body: { reason },
+      },
+    );
+    return mapApiTripDetail(res);
+  },
+
+  async completeTrip(tripId: string): Promise<DeliveryTripDetail> {
+    const res = await apiRequest<any>(
+      `/delivery/trips/${encodeURIComponent(tripId)}/complete`,
+      { method: 'PATCH' },
+    );
+    return mapApiTripDetail(res);
+  },
+
+  async cancelTrip(tripId: string): Promise<DeliveryTripDetail> {
+    const res = await apiRequest<any>(
+      `/delivery/trips/${encodeURIComponent(tripId)}/cancel`,
+      { method: 'PATCH' },
+    );
+    return mapApiTripDetail(res);
+  },
+
+  async getStockInTransit(): Promise<StockInTransitSummary> {
+    return apiRequest<StockInTransitSummary>('/delivery/stock-in-transit');
   },
 
   async updateCommerceLocation(commerceId: string, coords: { latitude: number; longitude: number }): Promise<void> {

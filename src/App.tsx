@@ -9,8 +9,13 @@ import { AdminCommercesPage } from '@/pages/admin/AdminCommercesPage';
 import { AdminCurrentAccountsPage } from '@/pages/admin/AdminCurrentAccountsPage';
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage';
 import { AdminDistributionPage } from '@/pages/admin/AdminDistributionPage';
+import { AdminDriversPage } from '@/pages/admin/AdminDriversPage';
 import { AdminOrdersPage } from '@/pages/admin/AdminOrdersPage';
 import { AdminProductsPage } from '@/pages/admin/AdminProductsPage';
+import { AdminStockInTransitPage } from '@/pages/admin/AdminStockInTransitPage';
+import { AdminTripsPage } from '@/pages/admin/AdminTripsPage';
+import { AdminVehiclesPage } from '@/pages/admin/AdminVehiclesPage';
+import { DistributionLayout } from '@/pages/admin/DistributionLayout';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { PortalAccountPage } from '@/pages/portal/PortalAccountPage';
@@ -48,7 +53,13 @@ export function App() {
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboardPage />} />
               <Route path="pedidos" element={<AdminOrdersPage />} />
-              <Route path="reparto" element={<AdminDistributionPage />} />
+              <Route path="reparto" element={<DistributionLayout />}>
+                <Route index element={<AdminDistributionPage />} />
+                <Route path="viajes" element={<AdminTripsPage />} />
+                <Route path="stock-transito" element={<AdminStockInTransitPage />} />
+                <Route path="vehiculos" element={<AdminVehiclesPage />} />
+                <Route path="repartidores" element={<AdminDriversPage />} />
+              </Route>
               <Route path="comercios" element={<AdminCommercesPage />} />
               <Route path="cuentas-corrientes" element={<AdminCurrentAccountsPage />} />
               <Route path="productos" element={<AdminProductsPage />} />
