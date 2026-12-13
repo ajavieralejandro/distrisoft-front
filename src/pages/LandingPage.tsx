@@ -3,23 +3,18 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BadgePercent,
-  Boxes,
-  Building2,
   CheckCircle2,
   ChevronDown,
-  Clock,
   CreditCard,
-  HelpCircle,
+  Heart,
+  MapPin,
   Package,
-  Phone,
-  ShieldCheck,
+  ShoppingBasket,
+  Smartphone,
   Sparkles,
+  Star,
   Store,
-  Tag,
-  TrendingUp,
   Truck,
-  Users,
-  Zap,
 } from 'lucide-react';
 import { CommerceRegistrationModal } from '@/components/CommerceRegistrationModal';
 import { Footer } from '@/components/Footer';
@@ -28,16 +23,81 @@ import { formatMoney } from '@/lib/money';
 import { services } from '@/services';
 import type { Category, Product } from '@/types';
 
+const PRODUCT_TINTS = [
+  'from-teal-100 to-emerald-50 text-teal-700',
+  'from-amber-100 to-orange-50 text-amber-700',
+  'from-sky-100 to-indigo-50 text-sky-700',
+  'from-rose-100 to-pink-50 text-rose-700',
+  'from-lime-100 to-green-50 text-lime-700',
+  'from-violet-100 to-fuchsia-50 text-violet-700',
+];
+
+const ProductVisual: React.FC<{ product: Product; index: number }> = ({ product, index }) => {
+  const [failed, setFailed] = useState(false);
+  const tint = PRODUCT_TINTS[index % PRODUCT_TINTS.length];
+
+  if (product.imageUrl && !failed) {
+    return (
+      <div className="relative h-44 rounded-2xl bg-stone-50 overflow-hidden flex items-center justify-center">
+        <img
+          src={product.imageUrl}
+          alt={product.name}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-contain p-4 transition-transform duration-500 group-hover:scale-105"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`relative h-44 rounded-2xl bg-gradient-to-br ${tint} overflow-hidden flex items-center justify-center`}
+    >
+      <div className="absolute -right-6 -bottom-6 w-28 h-28 rounded-full bg-white/40" />
+      <div className="absolute -left-4 -top-4 w-16 h-16 rounded-full bg-white/30" />
+      <span className="relative text-5xl font-black opacity-80 transition-transform duration-500 group-hover:scale-110">
+        {product.name.trim().charAt(0).toUpperCase() || '•'}
+      </span>
+    </div>
+  );
+};
+
+const SectionHeading: React.FC<{
+  eyebrow: string;
+  title: React.ReactNode;
+  subtitle?: string;
+  dark?: boolean;
+}> = ({ eyebrow, title, subtitle, dark }) => (
+  <div className="text-center max-w-2xl mx-auto mb-12 animate-fade-up">
+    <span
+      className={`inline-flex items-center gap-1.5 text-xs font-bold tracking-wide px-3.5 py-1.5 rounded-full ${
+        dark ? 'bg-white/10 text-teal-200' : 'bg-teal-100/70 text-teal-800'
+      }`}
+    >
+      <Sparkles className="w-3.5 h-3.5" />
+      {eyebrow}
+    </span>
+    <h2
+      className={`text-3xl sm:text-[2.6rem] font-extrabold tracking-tight mt-4 leading-tight ${
+        dark ? 'text-white' : 'text-stone-900'
+      }`}
+    >
+      {title}
+    </h2>
+    {subtitle && (
+      <p className={`text-base mt-3 leading-relaxed ${dark ? 'text-teal-100/80' : 'text-stone-500'}`}>
+        {subtitle}
+      </p>
+    )}
+  </div>
+);
+
 export const LandingPage: React.FC = () => {
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>('ALL');
-
-  // Fast inline lead capture
-  const [inlineTradeName, setInlineTradeName] = useState('');
-  const [inlineTaxId, setInlineTaxId] = useState('');
-  const [inlinePhone, setInlinePhone] = useState('');
 
   useEffect(() => {
     Promise.all([services.listCategories(), services.listProducts()]).then(
@@ -75,461 +135,446 @@ export const LandingPage: React.FC = () => {
 
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  return (
-    <div className="min-h-screen bg-slate-50 flex flex-col selection:bg-teal-500 selection:text-white">
-      {/* Navigation */}
-      <Navbar onOpenRegisterModal={() => setIsRegisterModalOpen(true)} />
+  const openRegister = () => setIsRegisterModalOpen(true);
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden pt-12 pb-20 lg:pt-20 lg:pb-28 bg-gradient-to-b from-white via-slate-50/50 to-slate-100/60 border-b border-slate-200/70">
-        {/* Glow backdrop elements */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 bg-gradient-to-tr from-teal-400/10 via-emerald-300/10 to-transparent blur-3xl pointer-events-none" />
+  return (
+    <div className="min-h-screen bg-[#fbfaf7] text-stone-900 flex flex-col selection:bg-teal-500 selection:text-white overflow-x-hidden">
+      <Navbar onOpenRegisterModal={openRegister} />
+
+      {/* Hero */}
+      <section className="relative pt-10 pb-24 lg:pt-16 lg:pb-32">
+        {/* Soft blobs */}
+        <div className="pointer-events-none absolute -top-24 -left-24 w-[28rem] h-[28rem] rounded-full bg-teal-200/50 blur-3xl animate-blob" />
+        <div className="pointer-events-none absolute top-20 right-[-6rem] w-[26rem] h-[26rem] rounded-full bg-amber-200/50 blur-3xl animate-blob [animation-delay:-6s]" />
+        <div className="pointer-events-none absolute bottom-0 left-1/3 w-80 h-80 rounded-full bg-emerald-100/60 blur-3xl animate-blob [animation-delay:-12s]" />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Left Column: Value Prop & CTAs */}
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-bold tracking-wide">
-                <Sparkles className="w-4 h-4 text-teal-600" />
-                <span>La plataforma mayorista para tu negocio</span>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-14 items-center">
+            <div className="lg:col-span-7 space-y-7 text-center lg:text-left animate-fade-up">
+              <div className="inline-flex items-center gap-2 pl-1.5 pr-4 py-1.5 rounded-full bg-white shadow-sm ring-1 ring-stone-200/80 text-sm font-semibold text-stone-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-teal-600 text-white text-xs font-bold">
+                  <Heart className="w-3 h-3 fill-current" /> Nuevo
+                </span>
+                La plataforma mayorista para tu negocio
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.12]">
-                Abastecé tu comercio con{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-teal-600 to-emerald-500">
-                  precios directos
-                </span>{' '}
-                y entrega en tu puerta.
+              <h1 className="text-[2.6rem] sm:text-6xl lg:text-[4.2rem] font-extrabold text-stone-900 tracking-tight leading-[1.05]">
+                Tu almacén,{' '}
+                <span className="relative inline-block">
+                  <span className="relative z-10 text-teal-700">siempre lleno</span>
+                  <span className="absolute left-0 right-0 bottom-1 sm:bottom-2 h-3 sm:h-4 bg-amber-300/70 rounded-full -z-0" />
+                </span>
+                <br className="hidden sm:block" /> sin salir del local.
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto lg:mx-0 font-normal leading-relaxed">
-                Olvidate de las filas y los sobreprecios. Distrisoft conecta a kioscos, almacenes y autoservicios con el catálogo centralizado más confiable, crédito comercial y entregas en 24/48 horas.
+              <p className="text-lg sm:text-xl text-stone-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
+                Pedí a precio mayorista desde el celu o la compu y recibilo en tu puerta en 24/48 hs.
+                Con crédito comercial para que nunca te quedes sin stock.
               </p>
 
-              {/* CTAs */}
-              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
+              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-1">
                 <button
-                  onClick={() => setIsRegisterModalOpen(true)}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-base rounded-2xl shadow-lg shadow-teal-600/25 transition-all hover:-translate-y-0.5 cursor-pointer"
+                  onClick={openRegister}
+                  className="group w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-4 bg-teal-600 hover:bg-teal-700 text-white font-bold text-base rounded-full shadow-xl shadow-teal-600/25 transition-all hover:-translate-y-0.5 cursor-pointer"
                 >
                   <Store className="w-5 h-5" />
-                  <span>Sumá tu Comercio Gratis</span>
-                  <ArrowRight className="w-5 h-5" />
+                  Sumá tu comercio gratis
+                  <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
                 </button>
-
                 <a
                   href="#catalogo"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-4 bg-white hover:bg-slate-50 text-slate-800 font-bold text-base rounded-2xl border border-slate-200/90 shadow-xs transition-colors"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 bg-white hover:bg-stone-50 text-stone-800 font-bold text-base rounded-full ring-1 ring-stone-200 shadow-sm transition-colors"
                 >
                   <Package className="w-5 h-5 text-teal-600" />
-                  <span>Ver Catálogo</span>
+                  Ver catálogo
                 </a>
               </div>
 
-              {/* Trust Indicators */}
-              <div className="pt-6 grid grid-cols-3 gap-4 border-t border-slate-200/70 max-w-lg mx-auto lg:mx-0 text-left">
-                <div>
-                  <div className="text-2xl font-black text-slate-900">+150</div>
-                  <div className="text-xs text-slate-500 font-medium">Comercios activos</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-black text-slate-900">24/48 hs</div>
-                  <div className="text-xs text-slate-500 font-medium">Entregas programadas</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-black text-slate-900">$150.000</div>
-                  <div className="text-xs text-slate-500 font-medium">Crédito inicial</div>
-                </div>
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-sm text-stone-600 pt-1">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-teal-600" /> Alta sin costo
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-teal-600" /> Envío sin cargo
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-teal-600" /> Pagás al recibir
+                </span>
               </div>
             </div>
 
-            {/* Right Column: Interactive Simulator Preview */}
-            <div className="lg:col-span-5">
-              <div className="relative mx-auto max-w-md lg:max-w-none">
-                {/* Floating badge */}
-                <div className="absolute -top-4 -right-2 z-20 bg-emerald-600 text-white text-xs font-bold px-3.5 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 animate-bounce">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Stock en tiempo real</span>
+            {/* Hero visual */}
+            <div className="lg:col-span-5 animate-fade-up [animation-delay:150ms]">
+              <div className="relative mx-auto max-w-md">
+                {/* Floating chips */}
+                <div className="absolute left-8 -top-10 z-20 hidden sm:flex items-center gap-2.5 bg-white rounded-2xl shadow-xl ring-1 ring-stone-100 px-4 py-3 animate-float">
+                  <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                    <Truck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-stone-900">Llega mañana</p>
+                    <p className="text-[11px] text-stone-500">09:30 a 11:00 hs</p>
+                  </div>
+                </div>
+                <div className="absolute -right-4 -bottom-6 z-20 flex items-center gap-2.5 bg-white rounded-2xl shadow-xl ring-1 ring-stone-100 px-4 py-3 animate-float [animation-delay:-3s]">
+                  <div className="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center">
+                    <CreditCard className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-stone-900">Crédito disponible</p>
+                    <p className="text-[11px] text-teal-700 font-semibold">$ 150.000</p>
+                  </div>
                 </div>
 
-                {/* Card Simulator */}
-                <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/90 p-6 space-y-5 relative">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-700 flex items-center justify-center font-bold">
-                        <Store className="w-5 h-5" />
+                <div className="relative bg-white rounded-[2rem] shadow-2xl shadow-stone-900/10 ring-1 ring-stone-200/70 p-6 space-y-5 rotate-1 hover:rotate-0 transition-transform duration-500">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-400 text-white flex items-center justify-center shadow-md shadow-teal-500/30">
+                        <ShoppingBasket className="w-5 h-5" />
                       </div>
                       <div>
-                        <h4 className="text-sm font-bold text-slate-900">Almacén Los Andes</h4>
-                        <p className="text-[11px] text-slate-400">Cliente #4870 · CABA</p>
+                        <h4 className="text-sm font-bold text-stone-900">Almacén Los Andes</h4>
+                        <p className="text-xs text-stone-500 inline-flex items-center gap-1">
+                          <MapPin className="w-3 h-3" /> CABA
+                        </p>
                       </div>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Cuenta Activa
+                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
+                      ● Cuenta activa
                     </span>
                   </div>
 
-                  {/* Sample cart items */}
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                      <div>
-                        <p className="font-bold text-slate-800">Agua Mineral 1.5 L (x6)</p>
-                        <p className="text-[10px] text-slate-400">Sierra Pura · 4 packs</p>
+                  <div className="space-y-2.5">
+                    {[
+                      { name: 'Agua Mineral 1.5 L (x6)', meta: '4 packs', price: '$ 5.000,00', tint: 'bg-sky-100 text-sky-700' },
+                      { name: 'Cerveza Rubia 473ml (x6)', meta: '2 packs', price: '$ 12.840,00', tint: 'bg-amber-100 text-amber-700' },
+                      { name: 'Arroz Largo Fino 1kg', meta: '2 un', price: '$ 3.960,00', tint: 'bg-lime-100 text-lime-700' },
+                    ].map((item) => (
+                      <div key={item.name} className="flex items-center gap-3 p-2.5 rounded-2xl bg-stone-50">
+                        <div className={`w-10 h-10 rounded-xl ${item.tint} flex items-center justify-center font-black`}>
+                          {item.name.charAt(0)}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-stone-800 truncate">{item.name}</p>
+                          <p className="text-[11px] text-stone-500">{item.meta}</p>
+                        </div>
+                        <span className="text-sm font-bold text-stone-900">{item.price}</span>
                       </div>
-                      <span className="font-bold text-slate-900">$ 5.000,00</span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                      <div>
-                        <p className="font-bold text-slate-800">Cerveza Rubia 473ml (x6)</p>
-                        <p className="text-[10px] text-slate-400">Puerto Sur · 2 packs</p>
-                      </div>
-                      <span className="font-bold text-slate-900">$ 12.840,00</span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                      <div>
-                        <p className="font-bold text-slate-800">Arroz Largo Fino 1kg</p>
-                        <p className="text-[10px] text-slate-400">Don Felipe · 2 un</p>
-                      </div>
-                      <span className="font-bold text-slate-900">$ 3.960,00</span>
-                    </div>
+                    ))}
                   </div>
 
-                  {/* Totals & Delivery snapshot */}
-                  <div className="pt-3 border-t border-slate-100 space-y-2 text-xs">
-                    <div className="flex justify-between text-slate-500">
-                      <span>Envío a comercio:</span>
-                      <span className="text-emerald-600 font-bold">Sin costo ($ 0,00)</span>
+                  <div className="flex items-center justify-between pt-1">
+                    <div>
+                      <p className="text-xs text-stone-500">Total mayorista · envío gratis</p>
+                      <p className="text-2xl font-extrabold text-stone-900">$ 21.800,00</p>
                     </div>
-                    <div className="flex justify-between text-slate-900 font-bold text-base pt-1">
-                      <span>Total Mayorista:</span>
-                      <span className="text-teal-700 font-black">$ 21.800,00</span>
-                    </div>
+                    <button
+                      onClick={openRegister}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-stone-900 hover:bg-teal-700 text-white text-sm font-bold rounded-full transition-colors cursor-pointer"
+                    >
+                      Pedir <ArrowRight className="w-4 h-4" />
+                    </button>
                   </div>
-
-                  <div className="p-3 bg-teal-50/70 border border-teal-100 rounded-xl flex items-center gap-2.5 text-xs text-teal-900">
-                    <Truck className="w-4 h-4 text-teal-600 shrink-0" />
-                    <span>Entrega programada para mañana 09:30 hs</span>
-                  </div>
-
-                  <button
-                    onClick={() => setIsRegisterModalOpen(true)}
-                    className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <span>Quiero este beneficio para mi negocio</span>
-                    <ArrowRight className="w-4 h-4 text-teal-400" />
-                  </button>
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Stats strip */}
+          <div className="mt-20 grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-4xl mx-auto">
+            {[
+              { value: '+150', label: 'Comercios que ya compran', icon: Store },
+              { value: '24/48 hs', label: 'Entregas programadas', icon: Truck },
+              { value: '$150.000', label: 'Crédito inicial', icon: CreditCard },
+            ].map(({ value, label, icon: Icon }) => (
+              <div
+                key={label}
+                className="flex items-center gap-4 bg-white/80 backdrop-blur rounded-3xl ring-1 ring-stone-200/70 px-6 py-5 shadow-sm"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
+                  <Icon className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="text-2xl font-extrabold text-stone-900">{value}</div>
+                  <div className="text-sm text-stone-500">{label}</div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Catalog Preview Section */}
-      <section id="catalogo" className="py-20 bg-white border-b border-slate-200/80">
+      {/* Catalog */}
+      <section id="catalogo" className="py-24 bg-white rounded-t-[3rem] relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="text-xs font-bold uppercase tracking-wider text-teal-600 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
-              Catálogo de Alta Rotación
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight mt-3">
-              Productos esenciales para tu estantería
-            </h2>
-            <p className="text-sm text-slate-500 mt-2">
-              Bebidas, comestibles y limpieza con disponibilidad asegurada y stock en tiempo real.
-            </p>
+          <SectionHeading
+            eyebrow="Lo que más se vende"
+            title="Todo lo que tu estantería necesita"
+            subtitle="Bebidas, almacén y limpieza con stock en tiempo real y precios mayoristas."
+          />
 
-            {/* Category Filter */}
-            <div className="flex items-center justify-center gap-2 mt-6 overflow-x-auto pb-2">
+          <div className="flex items-center gap-2 mb-10 overflow-x-auto pb-2 justify-start sm:justify-center [scrollbar-width:none]">
+            {[{ id: 'ALL', name: 'Todos' }, ...categories].map((c) => (
               <button
-                onClick={() => setActiveCategory('ALL')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  activeCategory === 'ALL'
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                key={c.id}
+                onClick={() => setActiveCategory(c.id)}
+                className={`shrink-0 px-5 py-2.5 rounded-full text-sm font-semibold transition-all cursor-pointer ${
+                  activeCategory === c.id
+                    ? 'bg-teal-600 text-white shadow-md shadow-teal-600/25'
+                    : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
                 }`}
               >
-                Todos los Rubros
+                {c.name}
               </button>
-              {categories.map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => setActiveCategory(c.id)}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    activeCategory === c.id
-                      ? 'bg-slate-900 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </div>
+            ))}
           </div>
 
-          {/* Product Cards Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {displayedProducts.map((p) => (
+            {displayedProducts.map((p, idx) => (
               <div
                 key={p.id}
-                className="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-lg transition-all duration-200 p-5 flex flex-col justify-between group"
+                className="group bg-white rounded-3xl ring-1 ring-stone-200/80 p-3 flex flex-col hover:shadow-xl hover:shadow-stone-900/5 hover:-translate-y-1 transition-all duration-300"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-bold">
-                        {p.sku}
-                      </span>
-                      <span className="text-xs text-slate-400 font-semibold">{p.brand}</span>
-                    </div>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        p.availableStock > 10
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
-                      }`}
-                    >
-                      {p.availableStock > 0 ? 'En Stock' : 'Agotado'}
-                    </span>
-                  </div>
-
-                  <h3 className="font-bold text-slate-900 text-base group-hover:text-teal-600 transition-colors">
-                    {p.name}
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                    {p.description}
-                  </p>
-
-                  <div className="mt-3 text-xs text-slate-600 font-medium">
-                    Presentación: <span className="font-semibold text-slate-800">{p.presentation}</span>
-                  </div>
+                <div className="relative">
+                  <ProductVisual product={p} index={idx} />
+                  <span
+                    className={`absolute top-3 left-3 text-[11px] font-bold px-2.5 py-1 rounded-full backdrop-blur bg-white/90 ${
+                      p.availableStock > 10
+                        ? 'text-emerald-700'
+                        : p.availableStock > 0
+                          ? 'text-amber-700'
+                          : 'text-rose-700'
+                    }`}
+                  >
+                    ● {p.availableStock > 0 ? 'En stock' : 'Agotado'}
+                  </span>
                 </div>
 
-                <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
-                  <div>
-                    <span className="text-[10px] text-slate-400 uppercase font-bold block">
-                      Precio Mayorista
-                    </span>
-                    <span className="text-xl font-black text-slate-900">
-                      {formatMoney(p.price)}
-                    </span>
+                <div className="px-2 pt-4 pb-2 flex-1 flex flex-col">
+                  <p className="text-xs font-semibold text-stone-400 uppercase tracking-wide">{p.brand}</p>
+                  <h3 className="font-bold text-stone-900 text-lg leading-snug mt-0.5">{p.name}</h3>
+                  <p className="text-sm text-stone-500 mt-1 line-clamp-2">{p.description}</p>
+                  <p className="text-xs text-stone-500 mt-2">{p.presentation}</p>
+
+                  <div className="mt-auto pt-4 flex items-end justify-between">
+                    <div>
+                      <span className="text-[11px] text-stone-400 block">Precio mayorista</span>
+                      <span className="text-2xl font-extrabold text-stone-900">{formatMoney(p.price)}</span>
+                    </div>
+                    <button
+                      onClick={openRegister}
+                      aria-label={`Pedir ${p.name}`}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-teal-50 group-hover:bg-teal-600 text-teal-700 group-hover:text-white font-bold text-sm rounded-full transition-all cursor-pointer"
+                    >
+                      Pedir
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
                   </div>
-                  <button
-                    onClick={() => setIsRegisterModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-teal-50 hover:bg-teal-600 text-teal-700 hover:text-white font-bold text-xs rounded-xl transition-all cursor-pointer"
-                  >
-                    <span>Pedir</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="mt-10 text-center">
+          <div className="mt-12 text-center">
             <button
-              onClick={() => setIsRegisterModalOpen(true)}
-              className="inline-flex items-center gap-2 px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+              onClick={openRegister}
+              className="group inline-flex items-center gap-2 px-7 py-3.5 bg-stone-900 hover:bg-stone-800 text-white font-bold text-sm rounded-full shadow-lg transition-colors cursor-pointer"
             >
-              <span>Acceder al catálogo completo con más de 200 referencias</span>
-              <ArrowRight className="w-4 h-4 text-teal-400" />
+              Ver el catálogo completo con más de 200 productos
+              <ArrowRight className="w-4 h-4 text-teal-300 transition-transform group-hover:translate-x-1" />
             </button>
           </div>
         </div>
       </section>
 
-      {/* Benefits Section */}
-      <section id="beneficios" className="py-20 bg-slate-50 border-b border-slate-200/80">
+      {/* Benefits (bento) */}
+      <section id="beneficios" className="py-24 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <span className="text-xs font-bold uppercase tracking-wider text-teal-600 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
-              ¿Por qué elegir Distrisoft?
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight mt-3">
-              Construido para hacer crecer tu comercio
-            </h2>
-            <p className="text-sm text-slate-500 mt-2">
-              Diseñamos cada herramienta pensando en las necesidades reales del comerciante argentino.
-            </p>
-          </div>
+          <SectionHeading
+            eyebrow="¿Por qué Distrisoft?"
+            title="Pensado para el comerciante de barrio"
+            subtitle="Menos tiempo comprando, más tiempo atendiendo a tus clientes."
+          />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center">
+          <div className="grid grid-cols-1 md:grid-cols-6 gap-5">
+            <div className="md:col-span-4 relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-600 to-emerald-500 p-8 sm:p-10 text-white">
+              <div className="absolute -right-10 -bottom-10 w-56 h-56 rounded-full bg-white/10" />
+              <div className="absolute right-16 top-6 w-20 h-20 rounded-full bg-white/10" />
+              <div className="relative max-w-md space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center">
+                  <CreditCard className="w-6 h-6" />
+                </div>
+                <h3 className="text-2xl font-extrabold">Crédito y cuenta corriente</h3>
+                <p className="text-teal-50/90 leading-relaxed">
+                  Financiá tus reposiciones con un límite de crédito inmediato, para que tu stock nunca se corte en los días de más venta.
+                </p>
+              </div>
+            </div>
+
+            <div className="md:col-span-2 rounded-[2rem] bg-amber-50 ring-1 ring-amber-100 p-8 space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
                 <BadgePercent className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-slate-900">Precios Mayoristas Netos</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Sin intermediarios ni sorpresas en el ticket final. Accedé a escalas de precios por bulto cerrado y promociones semanales.
+              <h3 className="text-xl font-extrabold text-stone-900">Precios mayoristas netos</h3>
+              <p className="text-stone-600 leading-relaxed">
+                Sin intermediarios ni sorpresas. Escalas por bulto cerrado y promos semanales.
               </p>
             </div>
 
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                <CreditCard className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900">Crédito y Cuenta Corriente</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Financiá tus reposiciones. Límite de crédito inmediato para que tu stock nunca se corte en días de alta demanda.
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <div className="md:col-span-3 rounded-[2rem] bg-sky-50 ring-1 ring-sky-100 p-8 space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center">
                 <Truck className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-slate-900">Logística en tu Puerta</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Ahorrá fletes, tiempo y combustible. Entregamos directo en la puerta de tu local con franjas horarias confirmadas.
+              <h3 className="text-xl font-extrabold text-stone-900">Logística en tu puerta</h3>
+              <p className="text-stone-600 leading-relaxed">
+                Ahorrá fletes, tiempo y combustible. Entregamos en tu local con franja horaria confirmada.
               </p>
             </div>
 
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                <Zap className="w-6 h-6" />
+            <div className="md:col-span-3 rounded-[2rem] bg-rose-50 ring-1 ring-rose-100 p-8 space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center">
+                <Smartphone className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-slate-900">Pedidos 24/7 Móvil y Web</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Hacé tu pedido al cerrar caja por la noche o durante el descanso desde tu teléfono celular o cualquier computadora.
+              <h3 className="text-xl font-extrabold text-stone-900">Pedidos 24/7, en la web o en la app</h3>
+              <p className="text-stone-600 leading-relaxed">
+                Hacé tu pedido al cerrar la caja o en un descanso, desde el celular o la compu.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* How it Works */}
-      <section id="como-funciona" className="py-20 bg-white border-b border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <span className="text-xs font-bold uppercase tracking-wider text-teal-600 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
-              Paso a Paso
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight mt-3">
-              Cómo empezar a comprar
-            </h2>
-            <p className="text-sm text-slate-500 mt-2">
-              Un proceso ágil y 100% digital sin trámites burocráticos engorrosos.
-            </p>
-          </div>
+      {/* How it works */}
+      <section id="como-funciona" className="py-24 bg-[#fbfaf7]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <SectionHeading
+            eyebrow="Así de simple"
+            title="Empezá a comprar en 3 pasos"
+            subtitle="100% digital y sin trámites engorrosos."
+          />
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
-            <div className="text-center space-y-3 p-6 rounded-3xl bg-slate-50 border border-slate-200/80">
-              <div className="w-12 h-12 rounded-2xl bg-teal-600 text-white font-black text-lg flex items-center justify-center mx-auto shadow-md shadow-teal-600/20">
-                1
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">Registrá tu Comercio</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Completá el formulario con el nombre de tu local, CUIT y dirección de entrega. La activación es inmediata.
-              </p>
-            </div>
-
-            <div className="text-center space-y-3 p-6 rounded-3xl bg-slate-50 border border-slate-200/80">
-              <div className="w-12 h-12 rounded-2xl bg-teal-600 text-white font-black text-lg flex items-center justify-center mx-auto shadow-md shadow-teal-600/20">
-                2
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">Armá tu Pedido</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Navegá las categorías, seleccioná las cantidades deseadas y verificá el stock en tiempo real con precios mayoristas.
-              </p>
-            </div>
-
-            <div className="text-center space-y-3 p-6 rounded-3xl bg-slate-50 border border-slate-200/80">
-              <div className="w-12 h-12 rounded-2xl bg-teal-600 text-white font-black text-lg flex items-center justify-center mx-auto shadow-md shadow-teal-600/20">
-                3
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">Recibí y Pagá Cómodamente</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Llegamos a tu sucursal. Podés pagar en efectivo al fletero, por transferencia bancaria o debitarlo de tu cuenta corriente.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Onboarding Registration Form Section */}
-      <section id="registro" className="py-20 bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 text-white relative overflow-hidden">
-        <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="bg-slate-800/80 backdrop-blur-md rounded-3xl border border-slate-700/80 p-8 sm:p-12 shadow-2xl">
-            <div className="max-w-2xl mx-auto text-center space-y-4 mb-8">
-              <span className="text-xs font-bold uppercase tracking-wider text-teal-400 bg-teal-500/10 px-3 py-1 rounded-full border border-teal-500/30">
-                Alta Rápida Online
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-                Sumá tu negocio hoy mismo
-              </h2>
-              <p className="text-sm text-slate-400">
-                Accedé de inmediato a precios diferenciales, crédito inicial de $150.000 y entregas sin cargo.
-              </p>
-            </div>
-
-            <div className="text-center">
-              <button
-                onClick={() => setIsRegisterModalOpen(true)}
-                className="inline-flex items-center gap-3 px-8 py-4 bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-base rounded-2xl shadow-xl shadow-teal-500/20 transition-all hover:scale-105 cursor-pointer"
-              >
-                <Store className="w-5 h-5" />
-                <span>Abrir Formulario de Registro</span>
-                <ArrowRight className="w-5 h-5" />
-              </button>
-              <p className="text-xs text-slate-400 mt-3">
-                ¿Sos administrador de Distrisoft?{' '}
-                <Link to="/login" className="text-teal-400 hover:underline font-bold">
-                  Ingresá a la consola de gestión
-                </Link>
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ Accordion Section */}
-      <section id="faq" className="py-20 bg-white">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <span className="text-xs font-bold uppercase tracking-wider text-teal-600 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
-              Dudas Comunes
-            </span>
-            <h2 className="text-3xl font-black text-slate-900 tracking-tight mt-3">
-              Preguntas Frecuentes
-            </h2>
-          </div>
-
-          <div className="space-y-3">
-            {faqs.map((faq, idx) => (
-              <div
-                key={idx}
-                className="border border-slate-200/90 rounded-2xl overflow-hidden transition-all"
-              >
-                <button
-                  onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                  className="w-full flex items-center justify-between p-5 text-left font-bold text-slate-900 text-sm hover:bg-slate-50 transition-colors cursor-pointer"
-                >
-                  <span>{faq.q}</span>
-                  <ChevronDown
-                    className={`w-5 h-5 text-slate-400 transition-transform duration-200 ${
-                      openFaq === idx ? 'rotate-180 text-teal-600' : ''
-                    }`}
-                  />
-                </button>
-                {openFaq === idx && (
-                  <div className="px-5 pb-5 text-xs text-slate-600 leading-relaxed border-t border-slate-100 pt-3 bg-slate-50/50">
-                    {faq.a}
-                  </div>
-                )}
+          <div className="relative grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="hidden md:block absolute top-10 left-[16%] right-[16%] border-t-2 border-dashed border-teal-200" />
+            {[
+              {
+                n: 1,
+                icon: Store,
+                title: 'Registrá tu comercio',
+                text: 'Completá el formulario con el nombre de tu local, CUIT y dirección de entrega. La activación es inmediata.',
+              },
+              {
+                n: 2,
+                icon: ShoppingBasket,
+                title: 'Armá tu pedido',
+                text: 'Navegá las categorías, elegí cantidades y mirá el stock en tiempo real con precios mayoristas.',
+              },
+              {
+                n: 3,
+                icon: Truck,
+                title: 'Recibí y pagá cómodo',
+                text: 'Llegamos a tu local. Pagás en efectivo, por transferencia o desde tu cuenta corriente.',
+              },
+            ].map(({ n, icon: Icon, title, text }) => (
+              <div key={n} className="relative text-center space-y-4 px-4">
+                <div className="relative mx-auto w-20 h-20 rounded-[1.75rem] bg-white ring-1 ring-stone-200 shadow-lg shadow-stone-900/5 flex items-center justify-center">
+                  <Icon className="w-8 h-8 text-teal-600" />
+                  <span className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-amber-400 text-stone-900 text-sm font-extrabold flex items-center justify-center ring-4 ring-[#fbfaf7]">
+                    {n}
+                  </span>
+                </div>
+                <h3 className="text-lg font-extrabold text-stone-900">{title}</h3>
+                <p className="text-stone-600 leading-relaxed max-w-xs mx-auto">{text}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Footer */}
+      {/* Registration CTA */}
+      <section id="registro" className="px-4 sm:px-6 lg:px-8 py-10 bg-[#fbfaf7]">
+        <div className="max-w-6xl mx-auto relative overflow-hidden rounded-[2.5rem] bg-stone-900 px-6 py-16 sm:px-16 sm:py-20 text-center">
+          <div className="pointer-events-none absolute -top-20 -left-20 w-80 h-80 rounded-full bg-teal-500/30 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -right-16 w-80 h-80 rounded-full bg-amber-400/20 blur-3xl" />
+
+          <div className="relative max-w-2xl mx-auto space-y-5">
+            <div className="flex items-center justify-center gap-1 text-amber-300">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <Star key={i} className="w-5 h-5 fill-current" />
+              ))}
+            </div>
+            <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
+              Sumá tu negocio hoy mismo
+            </h2>
+            <p className="text-lg text-stone-300">
+              Precios diferenciales, crédito inicial de $150.000 y entregas sin cargo. Te lleva menos de 2 minutos.
+            </p>
+            <div className="pt-2">
+              <button
+                onClick={openRegister}
+                className="group inline-flex items-center gap-2.5 px-8 py-4 bg-teal-400 hover:bg-teal-300 text-stone-950 font-extrabold text-base rounded-full shadow-xl shadow-teal-400/20 transition-all hover:scale-[1.03] cursor-pointer"
+              >
+                <Store className="w-5 h-5" />
+                Quiero registrarme
+                <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
+              </button>
+            </div>
+            <p className="text-sm text-stone-400">
+              ¿Sos administrador de Distrisoft?{' '}
+              <Link to="/login" className="text-teal-300 hover:underline font-semibold">
+                Ingresá a la consola de gestión
+              </Link>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section id="faq" className="py-24 bg-[#fbfaf7]">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+          <SectionHeading eyebrow="Dudas comunes" title="Preguntas frecuentes" />
+
+          <div className="space-y-3">
+            {faqs.map((faq, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div
+                  key={idx}
+                  className={`rounded-3xl bg-white ring-1 transition-all ${
+                    isOpen ? 'ring-teal-200 shadow-lg shadow-teal-900/5' : 'ring-stone-200/80'
+                  }`}
+                >
+                  <button
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    aria-expanded={isOpen}
+                    className="w-full flex items-center justify-between gap-4 px-6 py-5 text-left font-bold text-stone-900 cursor-pointer"
+                  >
+                    <span>{faq.q}</span>
+                    <span
+                      className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-all ${
+                        isOpen ? 'bg-teal-600 text-white rotate-180' : 'bg-stone-100 text-stone-500'
+                      }`}
+                    >
+                      <ChevronDown className="w-5 h-5" />
+                    </span>
+                  </button>
+                  <div
+                    className={`grid transition-all duration-300 ${
+                      isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <p className="px-6 pb-6 text-stone-600 leading-relaxed">{faq.a}</p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       <Footer />
 
-      {/* Registration Modal Dialog */}
       <CommerceRegistrationModal
         isOpen={isRegisterModalOpen}
         onClose={() => setIsRegisterModalOpen(false)}

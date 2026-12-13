@@ -1,106 +1,99 @@
 import React from 'react';
-import { Boxes, Heart, Mail, MapPin, Phone } from 'lucide-react';
+import { Boxes, Mail, MapPin, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="bg-slate-900 text-slate-300 border-t border-slate-800">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-10">
-          {/* Brand */}
-          <div className="md:col-span-1 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-teal-500 flex items-center justify-center text-white">
-                <Boxes className="w-5 h-5" />
+    <footer className="bg-[#fbfaf7] px-3 sm:px-6 pb-3">
+      <div className="max-w-7xl mx-auto rounded-[2.5rem] bg-stone-900 text-stone-300">
+        <div className="px-6 sm:px-10 lg:px-14 py-14">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-10">
+            {/* Brand */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-400 flex items-center justify-center text-white">
+                  <Boxes className="w-5 h-5" />
+                </div>
+                <span className="text-xl font-extrabold tracking-tight text-white">
+                  Distri<span className="text-teal-400">soft</span>
+                </span>
               </div>
-              <span className="text-xl font-bold tracking-tight text-white">Distrisoft</span>
+              <p className="text-sm text-stone-400 leading-relaxed">
+                Distribución mayorista para almacenes, kioscos y autoservicios. Catálogo en tiempo real y logística integrada.
+              </p>
             </div>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Plataforma tecnológica de distribución mayorista para almacenes, kioscos y autoservicios. Eficiencia, catálogo en tiempo real y logística integrada.
-            </p>
+
+            <div>
+              <h4 className="text-sm font-bold text-white mb-4">Para comercios</h4>
+              <ul className="space-y-3 text-sm text-stone-400">
+                <li>
+                  <a href="#beneficios" className="hover:text-teal-300 transition-colors">
+                    Precios mayoristas
+                  </a>
+                </li>
+                <li>
+                  <a href="#catalogo" className="hover:text-teal-300 transition-colors">
+                    Catálogo de productos
+                  </a>
+                </li>
+                <li>
+                  <a href="#como-funciona" className="hover:text-teal-300 transition-colors">
+                    Entregas y envíos
+                  </a>
+                </li>
+                <li>
+                  <a href="#como-funciona" className="hover:text-teal-300 transition-colors">
+                    Cuenta corriente y saldo
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="text-sm font-bold text-white mb-4">Gestión interna</h4>
+              <ul className="space-y-3 text-sm text-stone-400">
+                <li>
+                  <Link to="/login" className="hover:text-teal-300 transition-colors">
+                    Acceso administrador
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/admin" className="hover:text-teal-300 transition-colors">
+                    Panel de control
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/admin/pedidos" className="hover:text-teal-300 transition-colors">
+                    Supervisión de pedidos
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="text-sm font-bold text-white mb-4">Contacto</h4>
+              <ul className="space-y-3 text-sm text-stone-400">
+                <li className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
+                  <span>Centro de Distribución Central, Buenos Aires</span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Phone className="w-4 h-4 text-teal-400 shrink-0" />
+                  <span>+54 (11) 4567-2200</span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Mail className="w-4 h-4 text-teal-400 shrink-0" />
+                  <span>contacto@distrisoft.local</span>
+                </li>
+              </ul>
+            </div>
           </div>
 
-          {/* Quick links */}
-          <div>
-            <h4 className="text-sm font-bold uppercase tracking-wider text-white mb-4">
-              Para Comercios
-            </h4>
-            <ul className="space-y-2.5 text-xs text-slate-400">
-              <li>
-                <a href="#beneficios" className="hover:text-teal-400 transition-colors">
-                  Precios Mayoristas
-                </a>
-              </li>
-              <li>
-                <a href="#catalogo" className="hover:text-teal-400 transition-colors">
-                  Catálogo de Productos
-                </a>
-              </li>
-              <li>
-                <a href="#como-funciona" className="hover:text-teal-400 transition-colors">
-                  Entregas y Envíos
-                </a>
-              </li>
-              <li>
-                <a href="#como-funciona" className="hover:text-teal-400 transition-colors">
-                  Cuenta Corriente y Saldo
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Administration */}
-          <div>
-            <h4 className="text-sm font-bold uppercase tracking-wider text-white mb-4">
-              Gestión Interna
-            </h4>
-            <ul className="space-y-2.5 text-xs text-slate-400">
-              <li>
-                <Link to="/login" className="hover:text-teal-400 transition-colors">
-                  Acceso Administrador
-                </Link>
-              </li>
-              <li>
-                <Link to="/admin" className="hover:text-teal-400 transition-colors">
-                  Panel de Control (KPIs)
-                </Link>
-              </li>
-              <li>
-                <Link to="/admin/pedidos" className="hover:text-teal-400 transition-colors">
-                  Supervisión de Pedidos
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Contact */}
-          <div>
-            <h4 className="text-sm font-bold uppercase tracking-wider text-white mb-4">
-              Contacto y Depósito
-            </h4>
-            <ul className="space-y-3 text-xs text-slate-400">
-              <li className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
-                <span>Centro de Distribución Central, Buenos Aires</span>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Phone className="w-4 h-4 text-teal-400 shrink-0" />
-                <span>+54 (11) 4567-2200</span>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4 text-teal-400 shrink-0" />
-                <span>contacto@distrisoft.local</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="mt-12 pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <p>© {new Date().getFullYear()} Distrisoft. Todos los derechos reservados.</p>
-          <div className="flex items-center gap-4">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 font-mono text-[11px]">
+          <div className="mt-12 pt-8 border-t border-stone-800 flex flex-col sm:flex-row items-center justify-between text-xs text-stone-500 gap-4">
+            <p>© {new Date().getFullYear()} Distrisoft. Todos los derechos reservados.</p>
+            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-stone-800 text-stone-300">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Sistemas Operativos 100% Online
+              Todos los sistemas operativos
             </span>
           </div>
         </div>
