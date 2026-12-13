@@ -3,6 +3,8 @@ import { getDefaultApiBaseUrl } from '@/config';
 import { generateIdempotencyKey } from '@/lib/crypto';
 import type {
   AccountingFilterQuery,
+  BulkProductAction,
+  BulkProductActionResponse,
   Category,
   Commerce,
   CreateBulkStockPurchasePayload,
@@ -12,12 +14,16 @@ import type {
   CurrentAccountMovementPage,
   CurrentAccountSummary,
   AccountMovementKind,
+  DeleteProductResponse,
   FinancialSummary,
   MovementItem,
   Order,
   OrderStatus,
+  PaginatedProductsResponse,
   Product,
   ProductExcelImportSummary,
+  ProductStockStatusFilter,
+  ProductVisibilityFilter,
   RouteManifest,
   StockPurchase,
   StockPurchaseBatch,
@@ -71,6 +77,9 @@ function mapApiProduct(p: any): Product {
           ? [p.categoryId]
           : [];
 
+  const isVisible =
+    typeof p.isVisible === 'boolean' ? p.isVisible : Boolean(p.active);
+
   return {
     id: p.id,
     sku: p.sku || '',
@@ -88,7 +97,8 @@ function mapApiProduct(p: any): Product {
     minStock: p.minStock ? Number(p.minStock) : undefined,
     imageUrl: p.imageUrl || undefined,
     imageColor: '#0ea5e9',
-    active: Boolean(p.active),
+    active: isVisible,
+    isVisible,
   };
 }
 
@@ -284,12 +294,100 @@ export const services = {
   async listProducts(categoryId?: string, includeInactive = true): Promise<Product[]> {
     const params = new URLSearchParams();
     if (categoryId) params.set('categoryId', categoryId);
-    if (includeInactive) params.set('includeInactive', 'true');
-    params.set('size', '100');
+    params.set('visibility', includeInactive ? 'all' : 'visible');
+    params.set('page', '1');
+    params.set('limit', '100');
     const q = params.toString() ? `?${params.toString()}` : '';
     const res = await apiRequest<any>(`/products${q}`);
-    const items = Array.isArray(res) ? res : res?.items || [];
+    const items = Array.isArray(res) ? res : res?.data ?? res?.items ?? [];
     return items.map(mapApiProduct);
+  },
+
+  async listProductsPaginated(filters?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    categoryId?: string;
+    visibility?: ProductVisibilityFilter;
+    stockStatus?: ProductStockStatusFilter;
+  }): Promise<PaginatedProductsResponse> {
+    const page = filters?.page ?? 1;
+    const limit = filters?.limit ?? 20;
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(limit),
+    });
+    if (filters?.search?.trim()) {
+      params.set('search', filters.search.trim());
+    }
+    if (filters?.categoryId && filters.categoryId !== 'ALL') {
+      params.set('categoryId', filters.categoryId);
+    }
+    if (filters?.visibility) {
+      params.set('visibility', filters.visibility);
+    }
+    if (filters?.stockStatus && filters.stockStatus !== 'all') {
+      params.set('stockStatus', filters.stockStatus);
+    }
+
+    const res = await apiRequest<any>(`/products?${params.toString()}`);
+    const rawItems = Array.isArray(res) ? res : res?.data ?? res?.items ?? [];
+    const data = rawItems.map(mapApiProduct);
+    const total =
+      typeof res?.meta?.total === 'number'
+        ? res.meta.total
+        : typeof res?.totalItems === 'number'
+          ? res.totalItems
+          : data.length;
+    const resolvedLimit =
+      typeof res?.meta?.limit === 'number'
+        ? res.meta.limit
+        : typeof res?.size === 'number'
+          ? res.size
+          : limit;
+    const totalPages =
+      typeof res?.meta?.totalPages === 'number'
+        ? res.meta.totalPages
+        : typeof res?.totalPages === 'number'
+          ? res.totalPages
+          : total === 0
+            ? 0
+            : Math.ceil(total / resolvedLimit);
+
+    return {
+      data,
+      meta: {
+        total,
+        page: typeof res?.meta?.page === 'number' ? res.meta.page : page,
+        limit: resolvedLimit,
+        totalPages,
+        ...(res?.meta?.counts ? { counts: res.meta.counts } : {}),
+      },
+    };
+  },
+
+  async updateProductVisibility(id: string, isVisible: boolean): Promise<Product> {
+    const res = await apiRequest<any>(`/products/${encodeURIComponent(id)}/visibility`, {
+      method: 'PATCH',
+      body: { isVisible },
+    });
+    return mapApiProduct(res);
+  },
+
+  async deleteProduct(id: string): Promise<DeleteProductResponse> {
+    return apiRequest<DeleteProductResponse>(`/products/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async bulkProductAction(
+    ids: string[],
+    action: BulkProductAction,
+  ): Promise<BulkProductActionResponse> {
+    return apiRequest<BulkProductActionResponse>('/products/bulk-action', {
+      method: 'POST',
+      body: { ids, action },
+    });
   },
 
   async getProduct(id: string): Promise<Product | null> {

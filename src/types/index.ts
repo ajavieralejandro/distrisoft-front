@@ -42,6 +42,55 @@ export type Product = {
   imageUrl?: string;
   imageColor: string;
   active: boolean;
+  isVisible: boolean;
+};
+
+export type ProductVisibilityFilter = 'all' | 'visible' | 'hidden';
+export type ProductStockStatusFilter =
+  | 'all'
+  | 'in_stock'
+  | 'low_stock'
+  | 'out_of_stock';
+
+export type ProductsPageMeta = {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  counts?: {
+    all: number;
+    visible: number;
+    hidden: number;
+  };
+};
+
+export type PaginatedProductsResponse = {
+  data: Product[];
+  meta: ProductsPageMeta;
+};
+
+export type DeleteProductResponse = {
+  id: string;
+  sku: string;
+  name: string;
+  mode: 'HARD_DELETE' | 'SOFT_DELETE';
+  deleted: boolean;
+  archived: boolean;
+  message: string;
+};
+
+export type BulkProductAction = 'HIDE' | 'SHOW' | 'DELETE';
+
+export type BulkProductActionResponse = {
+  action: BulkProductAction;
+  requestedCount: number;
+  affectedCount: number;
+  hardDeletedCount: number;
+  softDeletedCount: number;
+  hardDeletedIds: string[];
+  softDeletedIds: string[];
+  notFoundIds: string[];
+  message: string;
 };
 
 export type CommerceBranch = {
