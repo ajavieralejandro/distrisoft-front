@@ -64,10 +64,24 @@ export const AdminOrdersPage: React.FC = () => {
   const [deliveryPaymentMethod, setDeliveryPaymentMethod] =
     useState<PaymentMethod>('CASH');
 
-  // Create / Edit Order Modals for Admin
+  // Create / Edit / Daily PDF Modals for Admin
   const [showCreateOrderModal, setShowCreateOrderModal] = useState(false);
   const [showEditOrderModal, setShowEditOrderModal] = useState(false);
   const [pdfLoadingOrderId, setPdfLoadingOrderId] = useState<string | null>(null);
+
+  const todayLocalYmd = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+  const [showDailyPdfModal, setShowDailyPdfModal] = useState(false);
+  const [dailyDate, setDailyDate] = useState<string>(todayLocalYmd);
+  const [dailyStatus, setDailyStatus] = useState<'ACTIVE' | 'ALL' | OrderStatus>('ACTIVE');
+  const [dailyMode, setDailyMode] = useState<'receipts' | 'summary'>('receipts');
+  const [dailyPdfLoading, setDailyPdfLoading] = useState(false);
+  const [dailyPdfError, setDailyPdfError] = useState<string | null>(null);
 
   const getOrderDisplay = (order: Order) => {
     return (
@@ -204,6 +218,25 @@ export const AdminOrdersPage: React.FC = () => {
     }
   };
 
+  const handleDailyOrdersPdf = async (openMode: 'open' | 'download') => {
+    setDailyPdfLoading(true);
+    setDailyPdfError(null);
+    try {
+      await services.downloadDailyOrdersPdf({
+        date: dailyDate,
+        status: dailyStatus,
+        mode: dailyMode,
+        openMode,
+      });
+    } catch (err: any) {
+      setDailyPdfError(
+        err?.message || 'No se pudo generar el PDF de pedidos del día',
+      );
+    } finally {
+      setDailyPdfLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Page Title & Search Header */}
@@ -217,13 +250,25 @@ export const AdminOrdersPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start md:self-auto">
+        <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
           <button
             onClick={loadOrders}
             className="self-start md:self-auto inline-flex items-center gap-2 px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl border border-slate-200/90 shadow-xs transition-colors cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-teal-600' : ''}`} />
             Actualizar
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDailyPdfError(null);
+              setShowDailyPdfModal(true);
+            }}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Imprimir Pedidos del Día</span>
           </button>
 
           <button
@@ -983,6 +1028,140 @@ export const AdminOrdersPage: React.FC = () => {
             setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
           }}
         />
+      )}
+
+      {/* Daily Orders PDF Modal */}
+      {showDailyPdfModal && (
+        <Modal
+          isOpen={showDailyPdfModal}
+          onClose={() => {
+            setShowDailyPdfModal(false);
+            setDailyPdfError(null);
+          }}
+          title="Imprimir Pedidos del Día"
+          subtitle="Generá un único PDF con los pedidos de la fecha elegida para imprimir en lote"
+          maxWidth="md"
+        >
+          <div className="space-y-4 text-xs">
+            {dailyPdfError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{dailyPdfError}</span>
+              </div>
+            )}
+
+            <div>
+              <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Fecha *
+              </label>
+              <input
+                type="date"
+                value={dailyDate}
+                onChange={(e) => {
+                  setDailyDate(e.target.value);
+                  setDailyPdfError(null);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-teal-500 focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Pedidos a incluir
+              </label>
+              <select
+                value={dailyStatus}
+                onChange={(e) => {
+                  setDailyStatus(e.target.value as 'ACTIVE' | 'ALL' | OrderStatus);
+                  setDailyPdfError(null);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-teal-500 focus:bg-white cursor-pointer"
+              >
+                <option value="ACTIVE">Activos (todos excepto cancelados)</option>
+                <option value="CONFIRMED">Solo Confirmados</option>
+                <option value="PREPARING">Solo En Preparación</option>
+                <option value="DISPATCHED">Solo Despachados</option>
+                <option value="DELIVERED">Solo Entregados</option>
+                <option value="PENDING">Solo Pendientes</option>
+                <option value="ALL">Todos (incluyendo cancelados)</option>
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block font-bold uppercase tracking-wider text-slate-700">
+                Contenido del PDF
+              </label>
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDailyMode('receipts')}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    dailyMode === 'receipts'
+                      ? 'bg-teal-50 border-teal-400 text-teal-900'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <p className="font-bold">Resumen del día + Remitos individuales</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Hoja 1 con resumen y picking consolidado, seguido de 1 remito completo por página listo para entregar.
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDailyMode('summary')}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    dailyMode === 'summary'
+                      ? 'bg-teal-50 border-teal-400 text-teal-900'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <p className="font-bold">Solo Resumen y Picking del día</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Listado compacto de pedidos y total de mercadería a preparar, sin remitos individuales.
+                  </p>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={dailyPdfLoading}
+                onClick={() => setShowDailyPdfModal(false)}
+                className="px-3.5 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={dailyPdfLoading || !dailyDate}
+                onClick={() => void handleDailyOrdersPdf('download')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Descargar PDF
+              </button>
+              <button
+                type="button"
+                disabled={dailyPdfLoading || !dailyDate}
+                onClick={() => void handleDailyOrdersPdf('open')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {dailyPdfLoading ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Generando...
+                  </>
+                ) : (
+                  <>
+                    <Printer className="w-3.5 h-3.5" />
+                    Ver / Imprimir PDF
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

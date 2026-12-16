@@ -806,6 +806,56 @@ export const services = {
     window.URL.revokeObjectURL(blobUrl);
   },
 
+  async downloadDailyOrdersPdf(params: {
+    date: string;
+    status?: 'ACTIVE' | 'ALL' | OrderStatus;
+    mode?: 'receipts' | 'summary';
+    openMode?: 'download' | 'open';
+  }): Promise<void> {
+    const query = new URLSearchParams();
+    if (params.date) query.set('date', params.date);
+    if (params.status) query.set('status', params.status);
+    if (params.mode) query.set('mode', params.mode);
+    query.set('tzOffset', String(new Date().getTimezoneOffset()));
+
+    const url = buildApiUrl(`/orders/daily/pdf?${query.toString()}`);
+    const res = await authFetch(url, { method: 'GET' });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => null);
+      throw new Error(
+        errData?.message ||
+          `Error al generar PDF de pedidos del día (HTTP ${res.status})`,
+      );
+    }
+
+    const blob = await res.blob();
+    const blobUrl = window.URL.createObjectURL(blob);
+    const suffix = params.mode === 'summary' ? '-resumen' : '';
+    const filename = `pedidos-${params.date || new Date().toISOString().slice(0, 10)}${suffix}.pdf`;
+
+    if ((params.openMode ?? 'open') === 'open') {
+      const popup = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      if (!popup) {
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60_000);
+      return;
+    }
+
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(blobUrl);
+  },
+
   async registerOrderPayment(
     orderId: string,
     amount: string,
