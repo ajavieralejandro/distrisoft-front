@@ -457,6 +457,16 @@ export type DriverCredentials = {
   created: boolean;
 };
 
+export type DeleteDriverResult = {
+  id: string;
+  displayName: string;
+  email: string;
+  mode: 'HARD_DELETE' | 'SOFT_DELETE';
+  deleted: boolean;
+  archived: boolean;
+  message: string;
+};
+
 export type TripLoadStockItem = {
   productId: string;
   sku: string;

@@ -16,6 +16,7 @@ import type {
   CurrentAccountMovementPage,
   CurrentAccountSummary,
   AccountMovementKind,
+  DeleteDriverResult,
   DeleteProductResponse,
   DeliveryTripDetail,
   DeliveryTripPage,
@@ -972,6 +973,28 @@ export const services = {
       {
         method: 'POST',
         body: data,
+      },
+    );
+  },
+
+  async updateDriver(
+    driverId: string,
+    data: { displayName?: string; email?: string; password?: string },
+  ): Promise<DriverUser> {
+    return apiRequest<DriverUser>(
+      `/delivery/drivers/${encodeURIComponent(driverId)}`,
+      {
+        method: 'PATCH',
+        body: data,
+      },
+    );
+  },
+
+  async deleteDriver(driverId: string): Promise<DeleteDriverResult> {
+    return apiRequest<DeleteDriverResult>(
+      `/delivery/drivers/${encodeURIComponent(driverId)}`,
+      {
+        method: 'DELETE',
       },
     );
   },

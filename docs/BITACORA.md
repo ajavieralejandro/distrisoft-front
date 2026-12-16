@@ -40,7 +40,7 @@
   - `/admin/reparto/viajes` — `AdminTripsPage`: listado y detalle de viajes, puntos de despacho (paradas), checklist persistente, stock por viaje, entrega con cobro, registro de intento fallido (devuelve a sucursal `PREPARING`) y cierre liberando vehículo.
   - `/admin/reparto/stock-transito` — `AdminStockInTransitPage`: control de stock arriba de cada transporte/viaje y consolidado por producto vs. depósito.
   - `/admin/reparto/vehiculos` — `AdminVehiclesPage`: gestión de flota con estado `Disponible` / `En reparto` y vínculo a viaje activo.
-  - `/admin/reparto/repartidores` — `AdminDriversPage`: alta y emisión/restablecimiento de credenciales para cuentas `DRIVER`.
+  - `/admin/reparto/repartidores` — `AdminDriversPage`: alta, edición (nombre, email y contraseña opcional), emisión/restablecimiento de credenciales y eliminación inteligente para cuentas `DRIVER`.
 - `/admin/comercios` — `AdminCommercesPage`: ABM de comercios, geolocalización, límite de crédito y credenciales.
 - `/admin/cuentas-corrientes` — `AdminCurrentAccountsPage`: saldos, movimientos, pagos a cuenta y ajustes.
 - `/admin/productos` — `AdminProductsPage`: catálogo, categorías, stock, costos/márgenes, import/export Excel *(+ WIP visibilidad/soft-delete/bulk actions/paginación)*.
@@ -62,6 +62,15 @@
 ---
 
 ## 4. Registro Cronológico de Cambios
+
+### 2026-12-16 — Edición y eliminación de repartidores en Consola Admin
+- **Tipo:** `feat`
+- **Rutas / Pantallas:** `/admin/reparto/repartidores` (`AdminDriversPage.tsx`)
+- **Cambios:**
+  - Agregado tipo `DeleteDriverResult` en `src/types/index.ts` y métodos `updateDriver` (`PATCH /delivery/drivers/:id`) y `deleteDriver` (`DELETE /delivery/drivers/:id`) en `src/services/index.ts`.
+  - Incorporados botones y modales de **Editar** (nombre, email opcional y nueva contraseña oculta opcional sin mostrarse en pantalla) y **Eliminar** (con confirmación, bloqueo visual cuando tiene viaje activo y aviso claro del resultado físico o archivado).
+- **Dependencias API:** `distri-api` (`PATCH /delivery/drivers/:id`, `DELETE /delivery/drivers/:id` y migración `20261216220000_user_soft_delete`).
+- **Verificación:** `npm run build` (`tsc -b && vite build`) **PASS** · `oxlint` sobre archivos tocados: **0 errores**.
 
 ### 2026-12-13 — Módulo integral de Repartición y Rutas: `DISPATCHED`, Viajes, Stock en Transporte, Vehículos y Repartidores
 - **Tipo:** `feat`
