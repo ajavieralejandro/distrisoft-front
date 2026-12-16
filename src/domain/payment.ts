@@ -1,5 +1,5 @@
 import { compareMoney, subtractMoney, sumMoney } from '@/lib/money';
-import type { Order, PaymentMethod, PaymentStatus } from '@/types';
+import type { Order, OrderPaymentMethod, PaymentStatus } from '@/types';
 
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   UNPAID: 'Pendiente',
@@ -7,10 +7,11 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   PAID: 'Pagado',
 };
 
-export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+export const PAYMENT_METHOD_LABEL: Record<OrderPaymentMethod, string> = {
   CASH: 'Efectivo',
   TRANSFER: 'Transferencia',
   CARD: 'Tarjeta',
+  CURRENT_ACCOUNT: 'Cuenta corriente',
 };
 
 export function paymentStatusOf(

@@ -36,16 +36,17 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [items]);
 
   const addItem = (product: Product, quantity = 1) => {
+    const safeQty = Math.max(1, Math.floor(quantity));
     setItems((prev) => {
       const existing = prev.find((i) => i.product.id === product.id);
       if (existing) {
         return prev.map((i) =>
           i.product.id === product.id
-            ? { ...i, quantity: Math.min(i.quantity + quantity, product.availableStock || 9999) }
+            ? { ...i, quantity: Math.min(i.quantity + safeQty, 9999) }
             : i,
         );
       }
-      return [...prev, { product, quantity: Math.min(quantity, product.availableStock || 9999) }];
+      return [...prev, { product, quantity: Math.min(safeQty, 9999) }];
     });
   };
 

@@ -120,11 +120,19 @@ export const StockBadge: React.FC<{ stock: number; minStock?: number }> = ({
   stock,
   minStock = 10,
 }) => {
-  if (stock <= 0) {
+  if (stock < 0) {
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-700">
+        <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+        Faltante ({stock})
+      </span>
+    );
+  }
+  if (stock === 0) {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-700">
         <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-        Agotado ({stock})
+        Sin stock (0)
       </span>
     );
   }

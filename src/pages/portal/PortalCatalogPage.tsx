@@ -15,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
+import { LOW_STOCK_THRESHOLD } from '@/domain/stock';
 import { formatMoney } from '@/lib/money';
 import { services } from '@/services';
 import type { Category, Product } from '@/types';
@@ -63,7 +64,7 @@ export const PortalCatalogPage: React.FC = () => {
   const setQuantity = (productId: string, val: number) => {
     setQuantities((prev) => ({
       ...prev,
-      [productId]: Math.max(1, val),
+      [productId]: Math.min(9999, Math.max(1, val)),
     }));
   };
 
@@ -74,8 +75,8 @@ export const PortalCatalogPage: React.FC = () => {
     setTimeout(() => setAddedNotice(null), 1500);
   };
 
-  // Novedades: tomamos los primeros 6 productos con stock disponible
-  const newArrivals = products.filter((p) => p.availableStock > 0).slice(0, 6);
+  // Novedades: tomamos los primeros 6 productos activos del catálogo
+  const newArrivals = products.slice(0, 6);
 
   const filteredProducts = products.filter((p) => {
     if (selectedCategoryId !== 'ALL' && p.categoryId !== selectedCategoryId) {
@@ -104,7 +105,7 @@ export const PortalCatalogPage: React.FC = () => {
             Hacé tu pedido de mercadería
           </h1>
           <p className="text-xs sm:text-sm text-slate-300">
-            Precios mayoristas directos y stock en tiempo real. Agregá al carrito y confirmá tu pedido en minutos.
+            Precios mayoristas directos. Agregá al carrito y confirmá tu pedido en minutos.
           </p>
         </div>
       </div>
@@ -277,7 +278,7 @@ export const PortalCatalogPage: React.FC = () => {
           {filteredProducts.map((product) => {
             const inCart = cartItems.find((i) => i.product.id === product.id);
             const currentQty = getQuantity(product.id);
-            const isOutOfStock = product.availableStock <= 0;
+            const isLowStock = product.availableStock <= LOW_STOCK_THRESHOLD;
             const wasJustAdded = addedNotice === product.id;
 
             return (
@@ -293,12 +294,12 @@ export const PortalCatalogPage: React.FC = () => {
                     </span>
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                        isOutOfStock
-                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                        isLowStock
+                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
                           : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                       }`}
                     >
-                      {isOutOfStock ? 'Sin Stock' : `Stock: ${product.availableStock}`}
+                      {isLowStock ? 'Stock bajo' : 'Disponible'}
                     </span>
                   </div>
 
@@ -326,7 +327,7 @@ export const PortalCatalogPage: React.FC = () => {
                   <div className="flex items-center bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
                     <button
                       type="button"
-                      disabled={isOutOfStock || currentQty <= 1}
+                      disabled={currentQty <= 1}
                       onClick={() => setQuantity(product.id, currentQty - 1)}
                       className="p-2 text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
                     >
@@ -335,15 +336,14 @@ export const PortalCatalogPage: React.FC = () => {
                     <input
                       type="number"
                       min="1"
-                      max={product.availableStock || 999}
+                      max="9999"
                       value={currentQty}
-                      onChange={(e) => setQuantity(product.id, parseInt(e.target.value) || 1)}
-                      disabled={isOutOfStock}
+                      onChange={(e) => setQuantity(product.id, parseInt(e.target.value, 10) || 1)}
                       className="w-10 text-center text-xs font-bold text-slate-800 focus:outline-none"
                     />
                     <button
                       type="button"
-                      disabled={isOutOfStock || currentQty >= (product.availableStock || 999)}
+                      disabled={currentQty >= 9999}
                       onClick={() => setQuantity(product.id, currentQty + 1)}
                       className="p-2 text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
                     >
@@ -354,13 +354,10 @@ export const PortalCatalogPage: React.FC = () => {
                   {/* Add button */}
                   <button
                     type="button"
-                    disabled={isOutOfStock}
                     onClick={() => handleAddToCart(product)}
                     className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                       wasJustAdded
                         ? 'bg-emerald-600 text-white'
-                        : isOutOfStock
-                        ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
                         : 'bg-slate-900 hover:bg-slate-800 text-white shadow-xs'
                     }`}
                   >

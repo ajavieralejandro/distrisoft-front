@@ -23,7 +23,7 @@ import type {
   CreateOrderAdminInput,
   DeliveryMode,
   Order,
-  PaymentMethod,
+  OrderPaymentMethod,
   Product,
 } from '@/types';
 
@@ -59,7 +59,7 @@ export const AdminCreateOrderModal: React.FC<AdminCreateOrderModalProps> = ({
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
   const [references, setReferences] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('TRANSFER');
+  const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod>('TRANSFER');
   const [notes, setNotes] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -108,8 +108,7 @@ export const AdminCreateOrderModal: React.FC<AdminCreateOrderModalProps> = ({
         delete copy[productId];
         return copy;
       }
-      if (next > product.availableStock) {
-        alert(`No hay más stock disponible de ${product.name} (Máximo: ${product.availableStock})`);
+      if (next > 9999) {
         return prev;
       }
       return { ...prev, [productId]: next };
@@ -302,6 +301,7 @@ export const AdminCreateOrderModal: React.FC<AdminCreateOrderModalProps> = ({
               <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 pr-1 space-y-1">
                 {filteredProducts.map((p) => {
                   const qtyInCart = cart[p.id] || 0;
+                  const lowOrNegative = p.availableStock <= 0 || qtyInCart > p.availableStock;
                   return (
                     <div
                       key={p.id}
@@ -310,7 +310,15 @@ export const AdminCreateOrderModal: React.FC<AdminCreateOrderModalProps> = ({
                       <div className="min-w-0">
                         <p className="font-bold text-slate-800 truncate">{p.name}</p>
                         <p className="text-[10px] text-slate-400">
-                          {p.sku} · {formatMoney(p.price)} · Stock: {p.availableStock}
+                          {p.sku} · {formatMoney(p.price)} ·{' '}
+                          <span className={lowOrNegative ? 'text-amber-600 font-semibold' : ''}>
+                            Stock: {p.availableStock}
+                            {p.availableStock <= 0
+                              ? ' (sin stock · permitido)'
+                              : qtyInCart > p.availableStock
+                                ? ' (supera stock · permitido)'
+                                : ''}
+                          </span>
                         </p>
                       </div>
 
@@ -319,7 +327,7 @@ export const AdminCreateOrderModal: React.FC<AdminCreateOrderModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handleUpdateQuantity(p.id, -1)}
-                            className="p-1 text-slate-500 hover:bg-slate-100 rounded"
+                            className="p-1 text-slate-500 hover:bg-slate-100 rounded cursor-pointer"
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
@@ -330,8 +338,8 @@ export const AdminCreateOrderModal: React.FC<AdminCreateOrderModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleUpdateQuantity(p.id, 1)}
-                          disabled={p.availableStock <= qtyInCart}
-                          className="p-1 bg-teal-50 hover:bg-teal-600 text-teal-700 hover:text-white rounded transition-colors disabled:opacity-30"
+                          disabled={qtyInCart >= 9999}
+                          className="p-1 bg-teal-50 hover:bg-teal-600 text-teal-700 hover:text-white rounded transition-colors disabled:opacity-30 cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -465,12 +473,13 @@ export const AdminCreateOrderModal: React.FC<AdminCreateOrderModalProps> = ({
             </label>
             <select
               value={paymentMethod}
-              onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+              onChange={(e) => setPaymentMethod(e.target.value as OrderPaymentMethod)}
               className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold"
             >
               <option value="TRANSFER">Transferencia Bancaria</option>
               <option value="CASH">Efectivo contra entrega</option>
               <option value="CARD">Tarjeta de débito/crédito</option>
+              <option value="CURRENT_ACCOUNT">Cuenta Corriente</option>
             </select>
           </div>
 

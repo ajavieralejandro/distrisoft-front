@@ -5,17 +5,21 @@ import {
   CheckCircle,
   ChevronLeft,
   ChevronRight,
+  Download,
   Filter,
   Loader2,
   MapPin,
   Package,
+  Pencil,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   Truck,
   X,
 } from 'lucide-react';
 import { AdminCreateOrderModal } from '@/components/AdminCreateOrderModal';
+import { AdminEditOrderModal } from '@/components/AdminEditOrderModal';
 import {
   OrderStatusBadge,
   PaymentStatusBadge,
@@ -60,8 +64,10 @@ export const AdminOrdersPage: React.FC = () => {
   const [deliveryPaymentMethod, setDeliveryPaymentMethod] =
     useState<PaymentMethod>('CASH');
 
-  // Create Order Modal for Admin
+  // Create / Edit Order Modals for Admin
   const [showCreateOrderModal, setShowCreateOrderModal] = useState(false);
+  const [showEditOrderModal, setShowEditOrderModal] = useState(false);
+  const [pdfLoadingOrderId, setPdfLoadingOrderId] = useState<string | null>(null);
 
   const getOrderDisplay = (order: Order) => {
     return (
@@ -180,6 +186,21 @@ export const AdminOrdersPage: React.FC = () => {
       setActionError(err?.message || 'Error al completar la entrega');
     } finally {
       setIsActionLoading(false);
+    }
+  };
+
+  const handleOrderPdf = async (
+    order: Order,
+    mode: 'download' | 'open',
+  ) => {
+    setPdfLoadingOrderId(order.id);
+    setActionError(null);
+    try {
+      await services.downloadOrderPdf(order.id, order.orderNumber, mode);
+    } catch (err: any) {
+      setActionError(err?.message || 'Error al generar el comprobante PDF');
+    } finally {
+      setPdfLoadingOrderId(null);
     }
   };
 
@@ -373,16 +394,34 @@ export const AdminOrdersPage: React.FC = () => {
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedOrder(order);
-                          }}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-teal-50 hover:text-teal-700 text-slate-700 font-bold rounded-lg transition-colors cursor-pointer"
-                        >
-                          Detalle
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={pdfLoadingOrderId === order.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleOrderPdf(order, 'open');
+                            }}
+                            title="Ver / Imprimir PDF"
+                            className="inline-flex items-center justify-center p-1.5 bg-slate-100 hover:bg-teal-50 hover:text-teal-700 text-slate-600 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            {pdfLoadingOrderId === order.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Printer className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedOrder(order);
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-teal-50 hover:text-teal-700 text-slate-700 font-bold rounded-lg transition-colors cursor-pointer"
+                          >
+                            Detalle
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -665,6 +704,43 @@ export const AdminOrdersPage: React.FC = () => {
               </h4>
 
               <div className="flex flex-wrap gap-2">
+                {selectedOrder.status !== 'DELIVERED' &&
+                  selectedOrder.status !== 'CANCELLED' && (
+                    <button
+                      type="button"
+                      onClick={() => setShowEditOrderModal(true)}
+                      disabled={isActionLoading}
+                      className="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      Editar Pedido
+                    </button>
+                  )}
+
+                <button
+                  type="button"
+                  onClick={() => void handleOrderPdf(selectedOrder, 'open')}
+                  disabled={pdfLoadingOrderId === selectedOrder.id}
+                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {pdfLoadingOrderId === selectedOrder.id ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Printer className="w-3.5 h-3.5" />
+                  )}
+                  Ver / Imprimir PDF
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleOrderPdf(selectedOrder, 'download')}
+                  disabled={pdfLoadingOrderId === selectedOrder.id}
+                  className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Descargar PDF
+                </button>
+
                 {selectedOrder.status === 'PENDING' && (
                   <button
                     onClick={() => handleStatusChange('CONFIRMED')}
@@ -892,6 +968,19 @@ export const AdminOrdersPage: React.FC = () => {
             setOrders((prev) => [newOrder, ...prev]);
             setCurrentPage(1);
             setSelectedOrder(newOrder);
+          }}
+        />
+      )}
+
+      {/* Admin Edit Order Modal */}
+      {showEditOrderModal && selectedOrder && (
+        <AdminEditOrderModal
+          isOpen={showEditOrderModal}
+          order={selectedOrder}
+          onClose={() => setShowEditOrderModal(false)}
+          onOrderUpdated={(updated) => {
+            setSelectedOrder(updated);
+            setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
           }}
         />
       )}

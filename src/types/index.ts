@@ -4,6 +4,8 @@ export type ProductUnit = 'UNIT' | 'PACK' | 'BOX';
 
 export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CARD';
 
+export type OrderPaymentMethod = PaymentMethod | 'CURRENT_ACCOUNT';
+
 export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID';
 
 export type DeliveryMode = 'PICKUP' | 'DELIVERY';
@@ -179,7 +181,7 @@ export type Order = {
   items: OrderItem[];
   total: string;
   paidAmount: string;
-  paymentMethod?: PaymentMethod | null;
+  paymentMethod?: OrderPaymentMethod | null;
   observations?: string | null;
   delivery: DeliverySnapshot;
   shippingCost?: string;
@@ -342,9 +344,17 @@ export type MovementItem = {
 export type CreateOrderAdminInput = {
   commerceId: string;
   notes?: string;
-  paymentMethod: PaymentMethod;
+  paymentMethod: OrderPaymentMethod;
   delivery: DeliverySnapshot;
   items: { productId: string; quantity: number }[];
+};
+
+export type UpdateOrderAdminInput = {
+  items?: { productId: string; quantity: number }[];
+  paymentMethod?: OrderPaymentMethod;
+  delivery?: DeliverySnapshot;
+  notes?: string | null;
+  reason?: string;
 };
 
 export type SessionUser = {

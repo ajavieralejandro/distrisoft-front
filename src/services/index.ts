@@ -1,4 +1,4 @@
-import { apiRequest, authFetch } from '@/api/http';
+import { apiRequest, authFetch, buildApiUrl } from '@/api/http';
 import { getDefaultApiBaseUrl } from '@/config';
 import { generateIdempotencyKey } from '@/lib/crypto';
 import type {
@@ -37,6 +37,7 @@ import type {
   StockInTransitSummary,
   StockPurchase,
   StockPurchaseBatch,
+  UpdateOrderAdminInput,
   Vehicle,
   VehicleStatus,
 } from '@/types';
@@ -728,6 +729,81 @@ export const services = {
       body: { status },
     });
     return mapApiOrder(res);
+  },
+
+  async updateOrder(id: string, data: UpdateOrderAdminInput): Promise<Order> {
+    const body: Record<string, unknown> = {};
+    if (data.items !== undefined) body.items = data.items;
+    if (data.paymentMethod !== undefined) body.paymentMethod = data.paymentMethod;
+    if (data.delivery !== undefined) {
+      body.delivery =
+        data.delivery.mode === 'PICKUP'
+          ? { mode: 'PICKUP' }
+          : {
+              mode: 'DELIVERY',
+              recipient: data.delivery.recipient?.trim() || '',
+              phone: data.delivery.phone?.trim() || '',
+              address: data.delivery.address?.trim() || '',
+              city: data.delivery.city?.trim() || '',
+              ...(data.delivery.references?.trim()
+                ? { references: data.delivery.references.trim() }
+                : {}),
+            };
+    }
+    if (data.notes !== undefined) {
+      body.notes = data.notes === null ? null : data.notes.trim();
+    }
+    if (data.reason?.trim()) {
+      body.reason = data.reason.trim();
+    }
+    const res = await apiRequest<any>(`/orders/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body,
+    });
+    return mapApiOrder(res);
+  },
+
+  async downloadOrderPdf(
+    id: string,
+    orderNumber?: string,
+    mode: 'download' | 'open' = 'download',
+  ): Promise<void> {
+    const url = buildApiUrl(`/orders/${encodeURIComponent(id)}/pdf`);
+    const res = await authFetch(url, { method: 'GET' });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => null);
+      throw new Error(
+        errData?.message || `Error al generar PDF del pedido (HTTP ${res.status})`,
+      );
+    }
+
+    const blob = await res.blob();
+    const blobUrl = window.URL.createObjectURL(blob);
+    const safeName = (orderNumber || id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const filename = `pedido-${safeName}.pdf`;
+
+    if (mode === 'open') {
+      const popup = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      if (!popup) {
+        // Fallback a descarga directa si el navegador bloqueó el popup
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60_000);
+      return;
+    }
+
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(blobUrl);
   },
 
   async registerOrderPayment(

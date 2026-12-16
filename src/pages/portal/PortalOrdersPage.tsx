@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  Download,
   Eye,
   Loader2,
   Plus,
@@ -29,6 +30,20 @@ export const PortalOrdersPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [downloadingPdfId, setDownloadingPdfId] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+
+  const handleDownloadPdf = async (order: Order) => {
+    setDownloadingPdfId(order.id);
+    setPdfError(null);
+    try {
+      await services.downloadOrderPdf(order.id, order.orderNumber, 'download');
+    } catch (err: any) {
+      setPdfError(err?.message || 'No se pudo descargar el comprobante PDF');
+    } finally {
+      setDownloadingPdfId(null);
+    }
+  };
 
   const fetchOrders = (targetPage = page) => {
     setIsLoading(true);
@@ -258,7 +273,10 @@ export const PortalOrdersPage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedOrder(null)}
+                onClick={() => {
+                  setSelectedOrder(null);
+                  setPdfError(null);
+                }}
                 className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -316,12 +334,37 @@ export const PortalOrdersPage: React.FC = () => {
               )}
             </div>
 
-            {/* Total */}
-            <div className="pt-2 border-t border-slate-200 flex justify-between items-baseline">
-              <span className="text-sm font-bold text-slate-700">Total del Pedido</span>
-              <span className="text-2xl font-black text-slate-900">
-                {formatMoney(selectedOrder.total)}
-              </span>
+            {/* Total y PDF */}
+            <div className="pt-2 border-t border-slate-200 space-y-3">
+              <div className="flex justify-between items-baseline">
+                <span className="text-sm font-bold text-slate-700">Total del Pedido</span>
+                <span className="text-2xl font-black text-slate-900">
+                  {formatMoney(selectedOrder.total)}
+                </span>
+              </div>
+
+              {pdfError && (
+                <p className="text-xs font-semibold text-rose-700">{pdfError}</p>
+              )}
+
+              <button
+                type="button"
+                disabled={downloadingPdfId === selectedOrder.id}
+                onClick={() => void handleDownloadPdf(selectedOrder)}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {downloadingPdfId === selectedOrder.id ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Generando PDF...</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-4 h-4" />
+                    <span>Descargar Comprobante PDF</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
         </div>
