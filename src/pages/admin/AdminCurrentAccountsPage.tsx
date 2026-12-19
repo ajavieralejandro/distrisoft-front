@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Landmark,
   Loader2,
@@ -27,6 +29,9 @@ export const AdminCurrentAccountsPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [onlyDebt, setOnlyDebt] = useState(true);
   const [openId, setOpenId] = useState<string | null>(null);
+
+  const PAGE_SIZE = 10;
+  const [currentPage, setCurrentPage] = useState(1);
 
   const load = async () => {
     setLoading(true);
@@ -54,6 +59,22 @@ export const AdminCurrentAccountsPage: React.FC = () => {
       (a) => a.tradeName.toLowerCase().includes(s) || a.businessName.toLowerCase().includes(s),
     );
   }, [accounts, search]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, onlyDebt]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const paginatedAccounts = useMemo(
+    () => filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [filtered, currentPage],
+  );
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   const debtors = accounts.filter((a) => a.status === 'DEBT').length;
   const overLimit = accounts.filter((a) => a.overLimit).length;
@@ -158,70 +179,161 @@ export const AdminCurrentAccountsPage: React.FC = () => {
             </h3>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50/70 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3 px-4">Comercio</th>
-                  <th className="py-3 px-4 text-right">Saldo</th>
-                  <th className="py-3 px-4 text-right">Límite</th>
-                  <th className="py-3 px-4 text-right">Disponible</th>
-                  <th className="py-3 px-4">Estado</th>
-                  <th className="py-3 px-4">Último movimiento</th>
-                  <th className="py-3 px-4 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {filtered.map((a) => (
-                  <tr
-                    key={a.commerceId}
-                    onClick={() => setOpenId(a.commerceId)}
-                    className={`transition-colors cursor-pointer group ${
-                      a.overLimit ? 'bg-rose-50/50 hover:bg-rose-50' : 'hover:bg-slate-50/80'
-                    }`}
-                  >
-                    <td className="py-3.5 px-4">
-                      <div className="font-bold text-slate-900 group-hover:text-teal-600 text-sm">
-                        {a.tradeName}
-                      </div>
-                      <div className="text-[11px] text-slate-400">{a.businessName}</div>
-                    </td>
-                    <td
-                      className={`py-3.5 px-4 text-right font-extrabold tabular-nums ${balanceColor(
-                        a.balance,
-                      )}`}
-                    >
-                      {formatMoney(a.balance)}
-                    </td>
-                    <td className="py-3.5 px-4 text-right tabular-nums text-slate-700">
-                      {Number(a.creditLimit) > 0 ? formatMoney(a.creditLimit) : 'Sin límite'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right tabular-nums text-slate-700">
-                      {a.availableCredit !== null ? formatMoney(a.availableCredit) : '—'}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <AccountStatusBadge status={a.status} overLimit={a.overLimit} />
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-500">
-                      {a.lastMovementAt ? formatDateTime(a.lastMovementAt) : '—'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setOpenId(a.commerceId);
-                        }}
-                        className="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-lg cursor-pointer"
-                        title="Ver estado de cuenta"
-                      >
-                        <Eye className="w-4 h-4" />
-                      </button>
-                    </td>
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50/70 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="py-3 px-4">Comercio</th>
+                    <th className="py-3 px-4 text-right">Saldo</th>
+                    <th className="py-3 px-4 text-right">Límite</th>
+                    <th className="py-3 px-4 text-right">Disponible</th>
+                    <th className="py-3 px-4">Estado</th>
+                    <th className="py-3 px-4">Último movimiento</th>
+                    <th className="py-3 px-4 text-right">Acciones</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {paginatedAccounts.map((a) => (
+                    <tr
+                      key={a.commerceId}
+                      onClick={() => setOpenId(a.commerceId)}
+                      className={`transition-colors cursor-pointer group ${
+                        a.overLimit ? 'bg-rose-50/50 hover:bg-rose-50' : 'hover:bg-slate-50/80'
+                      }`}
+                    >
+                      <td className="py-3.5 px-4">
+                        <div className="font-bold text-slate-900 group-hover:text-teal-600 text-sm">
+                          {a.tradeName}
+                        </div>
+                        <div className="text-[11px] text-slate-400">{a.businessName}</div>
+                      </td>
+                      <td
+                        className={`py-3.5 px-4 text-right font-extrabold tabular-nums ${balanceColor(
+                          a.balance,
+                        )}`}
+                      >
+                        {formatMoney(a.balance)}
+                      </td>
+                      <td className="py-3.5 px-4 text-right tabular-nums text-slate-700">
+                        {Number(a.creditLimit) > 0 ? formatMoney(a.creditLimit) : 'Sin límite'}
+                      </td>
+                      <td className="py-3.5 px-4 text-right tabular-nums text-slate-700">
+                        {a.availableCredit !== null ? formatMoney(a.availableCredit) : '—'}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <AccountStatusBadge status={a.status} overLimit={a.overLimit} />
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-500">
+                        {a.lastMovementAt ? formatDateTime(a.lastMovementAt) : '—'}
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenId(a.commerceId);
+                          }}
+                          className="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-lg cursor-pointer"
+                          title="Ver estado de cuenta"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {filtered.length > 0 && (
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3.5 bg-slate-50/70 border-t border-slate-200/80 text-xs text-slate-600">
+                <div>
+                  Mostrando{' '}
+                  <span className="font-bold text-slate-900">
+                    {(currentPage - 1) * PAGE_SIZE + 1}
+                  </span>{' '}
+                  a{' '}
+                  <span className="font-bold text-slate-900">
+                    {Math.min(currentPage * PAGE_SIZE, filtered.length)}
+                  </span>{' '}
+                  de{' '}
+                  <span className="font-bold text-slate-900">{filtered.length}</span> comercios
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>Anterior</span>
+                  </button>
+
+                  <div className="flex items-center gap-1 mx-1">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                      .filter((p) => {
+                        if (totalPages <= 7) return true;
+                        return (
+                          p === 1 ||
+                          p === totalPages ||
+                          Math.abs(p - currentPage) <= 1
+                        );
+                      })
+                      .reduce<(number | string)[]>((acc, p, idx, arr) => {
+                        if (idx > 0 && typeof arr[idx - 1] === 'number') {
+                          const prev = arr[idx - 1] as number;
+                          if (p - prev > 1) {
+                            acc.push(`dots-${p}`);
+                          }
+                        }
+                        acc.push(p);
+                        return acc;
+                      }, [])
+                      .map((item) => {
+                        if (typeof item === 'string') {
+                          return (
+                            <span
+                              key={item}
+                              className="px-2 py-1 text-slate-400 select-none"
+                            >
+                              ...
+                            </span>
+                          );
+                        }
+                        const pageNum = item;
+                        const isActive = pageNum === currentPage;
+                        return (
+                          <button
+                            key={pageNum}
+                            type="button"
+                            onClick={() => setCurrentPage(pageNum)}
+                            className={`min-w-8 h-8 px-2 rounded-lg font-bold transition-colors cursor-pointer ${
+                              isActive
+                                ? 'bg-teal-600 text-white shadow-xs'
+                                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            {pageNum}
+                          </button>
+                        );
+                      })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  >
+                    <span>Siguiente</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
 

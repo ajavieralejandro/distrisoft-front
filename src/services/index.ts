@@ -1155,14 +1155,33 @@ export const services = {
     search?: string;
     withDebt?: boolean;
   }): Promise<CurrentAccountList> {
-    const params = new URLSearchParams({ size: '100' });
-    if (filters?.search?.trim()) params.set('search', filters.search.trim());
-    if (filters?.withDebt) params.set('withDebt', 'true');
-    const res = await apiRequest<any>(`/current-accounts?${params.toString()}`);
+    const buildParams = (page: number) => {
+      const params = new URLSearchParams({ size: '100', page: String(page) });
+      if (filters?.search?.trim()) params.set('search', filters.search.trim());
+      if (filters?.withDebt) params.set('withDebt', 'true');
+      return params.toString();
+    };
+    const res = await apiRequest<any>(`/current-accounts?${buildParams(0)}`);
+    const items: CurrentAccountSummary[] = Array.isArray(res?.items)
+      ? res.items.map(mapApiAccountSummary)
+      : [];
+    const totalPages = Number(res?.totalPages ?? 0);
+    if (totalPages > 1) {
+      const extraPages = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, idx) =>
+          apiRequest<any>(`/current-accounts?${buildParams(idx + 1)}`),
+        ),
+      );
+      for (const pageRes of extraPages) {
+        if (Array.isArray(pageRes?.items)) {
+          items.push(...pageRes.items.map(mapApiAccountSummary));
+        }
+      }
+    }
     return {
-      items: Array.isArray(res?.items) ? res.items.map(mapApiAccountSummary) : [],
-      totalItems: Number(res?.totalItems ?? 0),
-      totalPages: Number(res?.totalPages ?? 0),
+      items,
+      totalItems: Number(res?.totalItems ?? items.length),
+      totalPages,
       totalDebt: extractAmount(res?.totalDebt, '0.00'),
     };
   },

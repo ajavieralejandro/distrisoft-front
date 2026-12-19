@@ -241,7 +241,7 @@ export const AdminOrdersPage: React.FC = () => {
     <div className="space-y-6">
       {/* Page Title & Search Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
             Gestión y Despacho de Pedidos
           </h1>
@@ -250,10 +250,10 @@ export const AdminOrdersPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0 self-start md:self-auto">
           <button
             onClick={loadOrders}
-            className="self-start md:self-auto inline-flex items-center gap-2 px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl border border-slate-200/90 shadow-xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl border border-slate-200/90 shadow-xs transition-colors cursor-pointer whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-teal-600' : ''}`} />
             Actualizar
@@ -265,7 +265,7 @@ export const AdminOrdersPage: React.FC = () => {
               setDailyPdfError(null);
               setShowDailyPdfModal(true);
             }}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Imprimir Pedidos del Día</span>
@@ -273,10 +273,10 @@ export const AdminOrdersPage: React.FC = () => {
 
           <button
             onClick={() => setShowCreateOrderModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
-            <span>Crear Pedido para Cliente</span>
+            <span>Nuevo pedido</span>
           </button>
         </div>
       </div>
