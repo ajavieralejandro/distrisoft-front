@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   ApiError,
   apiRequest,
@@ -8,24 +8,61 @@ import {
   setAuthTokens,
 } from '@/api/http';
 import { STORAGE_KEYS } from '@/config';
-import type { AppProfile, SessionUser } from '@/types';
+import type { AppProfile, SessionProfileMeta, SessionUser } from '@/types';
 
 type AuthContextType = {
   user: SessionUser | null;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  isSystemAdmin: boolean;
+  actions: readonly string[];
+  can: (action: string) => boolean;
+  canAny: (actions: readonly string[]) => boolean;
+  canAll: (actions: readonly string[]) => boolean;
+  refreshProfile: () => Promise<SessionUser | null>;
   login: (email: string, password?: string) => Promise<SessionUser>;
   logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function mapRawUserToSession(raw: any): SessionUser {
+  const rawRole = (raw?.role ||
+    (typeof raw?.profile === 'string' ? raw.profile : raw?.profile?.baseRole) ||
+    'COMMERCE') as AppProfile;
+
+  const profileMeta: SessionProfileMeta | undefined =
+    raw?.profile && typeof raw.profile === 'object' && raw.profile.id
+      ? {
+          id: String(raw.profile.id),
+          code: String(raw.profile.code || ''),
+          name: String(raw.profile.name || ''),
+          baseRole: (raw.profile.baseRole || rawRole) as AppProfile,
+          isSystem: Boolean(raw.profile.isSystem),
+          version: Number(raw.profile.version ?? 1),
+        }
+      : undefined;
+
+  const actions: string[] | undefined = Array.isArray(raw?.actions)
+    ? raw.actions.map((a: unknown) => String(a))
+    : undefined;
+
+  return {
+    userId: String(raw?.userId || raw?.id || ''),
+    email: String(raw?.email || ''),
+    displayName: String(raw?.displayName || raw?.email || ''),
+    profile: rawRole,
+    commerceId: raw?.commerceId ?? null,
+    profileMeta,
+    actions,
+  };
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<SessionUser | null>(() => {
     try {
       const token = getAuthToken();
 
-      // Si el token no existe o es un remanente de demo viejo, invalidamos sesión previa
       if (!token || token.startsWith('demo-')) {
         clearAuthTokens();
         localStorage.removeItem(STORAGE_KEYS.SESSION_USER);
@@ -33,10 +70,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       const stored = localStorage.getItem(STORAGE_KEYS.SESSION_USER);
-      if (stored) return JSON.parse(stored);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object') {
+          return parsed as SessionUser;
+        }
+      }
     } catch {}
     return null;
   });
+
+  const refreshProfile = useCallback(async (): Promise<SessionUser | null> => {
+    const token = getAuthToken();
+    if (!token || token.startsWith('demo-')) {
+      return null;
+    }
+    try {
+      const raw = await apiRequest<any>('/auth/me');
+      const sessionUser = mapRawUserToSession(raw);
+      setUser(sessionUser);
+      localStorage.setItem(STORAGE_KEYS.SESSION_USER, JSON.stringify(sessionUser));
+      return sessionUser;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearAuthTokens();
+        localStorage.removeItem(STORAGE_KEYS.SESSION_USER);
+        setUser(null);
+      }
+      return null;
+    }
+  }, []);
 
   useEffect(() => {
     const token = getAuthToken();
@@ -48,31 +111,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    // Si hay token válido pero no usuario en memoria, sincronizar perfil con /auth/me
-    if (token && !user) {
-      apiRequest<any>('/auth/me')
-        .then((profile) => {
-          const sessionUser: SessionUser = {
-            userId: profile.userId || profile.id,
-            email: profile.email,
-            displayName: profile.displayName || profile.email,
-            profile: (profile.role || profile.profile) as AppProfile,
-            commerceId: profile.commerceId || null,
-          };
-          setUser(sessionUser);
-          localStorage.setItem(STORAGE_KEYS.SESSION_USER, JSON.stringify(sessionUser));
-        })
-        .catch((err) => {
-          if (err instanceof ApiError && err.status === 401) {
-            clearAuthTokens();
-            localStorage.removeItem(STORAGE_KEYS.SESSION_USER);
-            setUser(null);
-          }
-        });
+    // Revalidar /auth/me al cargar para obtener permisos/perfiles actualizados en caliente
+    if (token) {
+      void refreshProfile();
     }
-  }, []);
+  }, [refreshProfile]);
 
-  // Si la sesión venció y no se pudo renovar, volvemos al login.
   useEffect(() => {
     const onExpired = () => {
       clearAuthTokens();
@@ -84,7 +128,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (email: string, password = ''): Promise<SessionUser> => {
-    // Autenticación real contra distri-api
     const res = await apiRequest<{
       tokens?: {
         accessToken: string;
@@ -107,26 +150,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     setAuthTokens(accessToken, refreshToken);
 
-    // Obtener información del usuario autenticado
     let sessionUser: SessionUser;
-    const rawUser = res.user;
-    if (rawUser) {
-      sessionUser = {
-        userId: rawUser.userId || rawUser.id,
-        email: rawUser.email,
-        displayName: rawUser.displayName || rawUser.email,
-        profile: (rawUser.role || rawUser.profile) as AppProfile,
-        commerceId: rawUser.commerceId || null,
-      };
+    if (res.user) {
+      sessionUser = mapRawUserToSession(res.user);
     } else {
       const me = await apiRequest<any>('/auth/me');
-      sessionUser = {
-        userId: me.userId || me.id,
-        email: me.email,
-        displayName: me.displayName || me.email,
-        profile: (me.role || me.profile) as AppProfile,
-        commerceId: me.commerceId || null,
-      };
+      sessionUser = mapRawUserToSession(me);
     }
 
     setUser(sessionUser);
@@ -148,12 +177,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isAuthenticated = Boolean(user) && hasValidToken;
   const isAdmin = user?.profile === 'ADMIN' && hasValidToken;
 
+  const isSystemAdmin = Boolean(
+    isAdmin &&
+      (user?.profileMeta
+        ? user.profileMeta.code === 'SYSTEM_ADMIN' && user.profileMeta.isSystem
+        : user?.actions === undefined),
+  );
+
+  const actions = useMemo<readonly string[]>(() => user?.actions ?? [], [user?.actions]);
+  const actionSet = useMemo(() => new Set<string>(actions), [actions]);
+
+  const can = useCallback(
+    (action: string): boolean => {
+      if (!isAuthenticated) return false;
+      if (isSystemAdmin) return true;
+      return actionSet.has(action);
+    },
+    [isAuthenticated, isSystemAdmin, actionSet],
+  );
+
+  const canAny = useCallback(
+    (required: readonly string[]): boolean => {
+      if (!isAuthenticated) return false;
+      if (required.length === 0) return true;
+      if (isSystemAdmin) return true;
+      return required.some((action) => actionSet.has(action));
+    },
+    [isAuthenticated, isSystemAdmin, actionSet],
+  );
+
+  const canAll = useCallback(
+    (required: readonly string[]): boolean => {
+      if (!isAuthenticated) return false;
+      if (required.length === 0) return true;
+      if (isSystemAdmin) return true;
+      return required.every((action) => actionSet.has(action));
+    },
+    [isAuthenticated, isSystemAdmin, actionSet],
+  );
+
   return (
     <AuthContext.Provider
       value={{
         user,
         isAuthenticated,
         isAdmin,
+        isSystemAdmin,
+        actions,
+        can,
+        canAny,
+        canAll,
+        refreshProfile,
         login,
         logout,
       }}

@@ -357,12 +357,23 @@ export type UpdateOrderAdminInput = {
   reason?: string;
 };
 
+export type SessionProfileMeta = {
+  id: string;
+  code: string;
+  name: string;
+  baseRole: AppProfile;
+  isSystem: boolean;
+  version: number;
+};
+
 export type SessionUser = {
   userId: string;
   email: string;
   displayName: string;
   profile: AppProfile;
   commerceId?: string | null;
+  profileMeta?: SessionProfileMeta;
+  actions?: string[];
 };
 
 export type AuthTokens = {
@@ -626,4 +637,172 @@ export type AssignTripPayload = {
   vehicleLabel?: string | null;
   driverId?: string | null;
   driverName?: string | null;
+};
+
+// --- Perfiles flexibles, acciones y usuarios (Access Control) ---
+
+export type ActionGroup =
+  | 'PRODUCTS'
+  | 'CATEGORIES'
+  | 'COMMERCES'
+  | 'ORDERS'
+  | 'PAYMENTS'
+  | 'CURRENT_ACCOUNT'
+  | 'DELIVERY'
+  | 'ACCOUNTING'
+  | 'ACCESS_CONTROL';
+
+export type ActionDefinition = {
+  code: string;
+  group: ActionGroup;
+  groupLabel: string;
+  label: string;
+  description: string;
+  allowedBaseRoles: AppProfile[];
+  requires: string[];
+  sensitive: boolean;
+};
+
+export type ActionGroupCatalog = {
+  group: ActionGroup;
+  label: string;
+  actions: ActionDefinition[];
+};
+
+export type ActionsCatalogResponse = {
+  total: number;
+  groups: ActionGroupCatalog[];
+  actions: ActionDefinition[];
+};
+
+export type AccessProfileView = {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  baseRole: AppProfile;
+  isSystem: boolean;
+  active: boolean;
+  version: number;
+  actions: string[];
+  usersCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CreateProfilePayload = {
+  name: string;
+  description?: string;
+  baseRole: AppProfile;
+  actions: string[];
+};
+
+export type UpdateProfilePayload = {
+  name?: string;
+  description?: string | null;
+  active?: boolean;
+  actions?: string[];
+};
+
+export type CloneProfilePayload = {
+  name: string;
+  description?: string;
+};
+
+export type PermissionOverrideEffect = 'GRANT' | 'DENY';
+
+export type UserActionOverride = {
+  actionCode: string;
+  effect: PermissionOverrideEffect;
+};
+
+export type ManagedUser = {
+  id: string;
+  email: string;
+  displayName: string;
+  role: AppProfile;
+  active: boolean;
+  deletedAt: string | null;
+  commerceId: string | null;
+  commerceName: string | null;
+  profile: {
+    id: string;
+    code: string;
+    name: string;
+    baseRole: AppProfile;
+    isSystem: boolean;
+    active: boolean;
+    version: number;
+  } | null;
+  actionOverrides: UserActionOverride[];
+  effectiveActions: string[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ManagedUserPage = {
+  items: ManagedUser[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+};
+
+export type CreateUserPayload = {
+  displayName: string;
+  email: string;
+  password?: string;
+  profileId: string;
+  commerceId?: string | null;
+  active?: boolean;
+  actionOverrides?: UserActionOverride[];
+};
+
+export type UpdateUserPayload = {
+  displayName?: string;
+  email?: string;
+  password?: string;
+  profileId?: string;
+  commerceId?: string | null;
+  active?: boolean;
+  actionOverrides?: UserActionOverride[];
+};
+
+export type IssuedUserCredentials = {
+  email: string;
+  password: string;
+  displayName: string;
+  created: boolean;
+};
+
+export type DeleteUserResult = {
+  id: string;
+  displayName: string;
+  email: string;
+  mode: 'HARD_DELETE' | 'SOFT_DELETE';
+  deleted: boolean;
+  archived: boolean;
+  message: string;
+};
+
+export type SecurityAuditEntry = {
+  id: string;
+  eventType: string;
+  targetType: string;
+  targetId: string;
+  payload: unknown;
+  createdAt: string;
+  actor: {
+    id: string;
+    displayName: string;
+    email: string;
+  };
+};
+
+export type SecurityAuditPage = {
+  items: SecurityAuditEntry[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
 };

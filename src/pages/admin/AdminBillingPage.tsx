@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '@/components/Modal';
 import { StatCard } from '@/components/StatCard';
+import { useAuth } from '@/context/AuthContext';
 import { formatDateTime } from '@/lib/datetime';
 import { formatMoney, multiplyMoney, sumMoney } from '@/lib/money';
 import { services } from '@/services';
@@ -68,6 +69,9 @@ function calculateMargin(priceStr: string, costStr?: string) {
 }
 
 export const AdminBillingPage: React.FC = () => {
+  const { can } = useAuth();
+  const canReadAccounting = can('accounting:read');
+  const canReadPurchases = can('stock_purchases:read');
   const [period, setPeriod] = useState<
     'THIS_MONTH' | 'TODAY' | 'DAYS_7' | 'DAYS_30' | 'ALL'
   >('THIS_MONTH');
@@ -104,7 +108,7 @@ export const AdminBillingPage: React.FC = () => {
   // Active tabs
   const [activeTab, setActiveTab] = useState<
     'BREAKDOWN' | 'MOVEMENTS' | 'PURCHASES'
-  >('BREAKDOWN');
+  >(() => (canReadAccounting ? 'BREAKDOWN' : 'PURCHASES'));
   const [purchasesView, setPurchasesView] = useState<'BATCHES' | 'INDIVIDUAL'>('BATCHES');
   const [expandedBatchId, setExpandedBatchId] = useState<string | null>(null);
 
@@ -151,12 +155,12 @@ export const AdminBillingPage: React.FC = () => {
       const query = buildActiveQuery();
 
       const [sum, movs, purchs, bts, prods, cats] = await Promise.all([
-        services.getAccountingSummary(query),
-        services.getAccountingMovements(query),
-        services.getStockPurchases(query),
-        services.getStockPurchaseBatches(query),
-        services.listProducts(undefined, true),
-        services.listCategories(),
+        canReadAccounting ? services.getAccountingSummary(query) : Promise.resolve(null),
+        canReadAccounting ? services.getAccountingMovements(query) : Promise.resolve([]),
+        canReadPurchases ? services.getStockPurchases(query) : Promise.resolve([]),
+        canReadPurchases ? services.getStockPurchaseBatches(query) : Promise.resolve([]),
+        can('catalog:read') ? services.listProducts(undefined, true) : Promise.resolve([]),
+        can('categories:read') ? services.listCategories() : Promise.resolve([]),
       ]);
 
       setSummary(sum);

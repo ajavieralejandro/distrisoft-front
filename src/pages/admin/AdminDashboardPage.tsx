@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { StatCard } from '@/components/StatCard';
 import { PendingCollectionsModal } from '@/components/PendingCollectionsModal';
+import { useAuth } from '@/context/AuthContext';
 import {
   buildStats,
   STATS_PERIOD_LABEL,
@@ -30,6 +31,7 @@ import { services } from '@/services';
 import type { Order, Product } from '@/types';
 
 export const AdminDashboardPage: React.FC = () => {
+  const { can } = useAuth();
   const [period, setPeriod] = useState<StatsPeriod>('ALL');
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -44,9 +46,13 @@ export const AdminDashboardPage: React.FC = () => {
     setError(null);
     try {
       const [o, p, ca] = await Promise.all([
-        services.listOrders(),
-        services.listProducts(),
-        services.listCurrentAccounts({ withDebt: true }).catch(() => ({ totalDebt: '0.00', totalItems: 0 })),
+        can('orders:read_all') ? services.listOrders() : Promise.resolve([]),
+        can('catalog:read') ? services.listProducts() : Promise.resolve([]),
+        can('current_account:read_all')
+          ? services
+              .listCurrentAccounts({ withDebt: true })
+              .catch(() => ({ totalDebt: '0.00', totalItems: 0 }))
+          : Promise.resolve({ totalDebt: '0.00', totalItems: 0 }),
       ]);
       setOrders(o);
       setProducts(p);

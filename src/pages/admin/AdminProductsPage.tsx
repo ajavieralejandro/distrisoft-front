@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { StockBadge } from '@/components/Badge';
 import { Modal } from '@/components/Modal';
+import { useAuth } from '@/context/AuthContext';
 import { formatMoney } from '@/lib/money';
 import { services } from '@/services';
 import type {
@@ -98,6 +99,7 @@ function buildPaginationSlots(
 }
 
 export const AdminProductsPage: React.FC = () => {
+  const { can, canAny } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -209,6 +211,10 @@ export const AdminProductsPage: React.FC = () => {
   }, [searchTerm]);
 
   const loadCategories = useCallback(async () => {
+    if (!can('categories:read')) {
+      setCategories([]);
+      return;
+    }
     try {
       const cats = await services.listCategories();
       setCategories(cats);
@@ -764,53 +770,61 @@ export const AdminProductsPage: React.FC = () => {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
 
-          <button
-            onClick={handleOpenCategoriesModal}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold rounded-xl transition-all cursor-pointer"
-            title="Gestionar categorías y asignar productos (relación muchos a muchos)"
-          >
-            <Tag className="w-4 h-4 text-indigo-700" />
-            <span>Categorías</span>
-          </button>
+          {canAny(['categories:create', 'categories:update', 'categories:delete']) && (
+            <button
+              onClick={handleOpenCategoriesModal}
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold rounded-xl transition-all cursor-pointer"
+              title="Gestionar categorías y asignar productos (relación muchos a muchos)"
+            >
+              <Tag className="w-4 h-4 text-indigo-700" />
+              <span>Categorías</span>
+            </button>
+          )}
 
-          <button
-            onClick={handleExportExcel}
-            disabled={isExportingExcel}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold rounded-xl border border-slate-200/90 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-            title="Exportar catálogo completo a Excel (.xlsx) sin columna imagen"
-          >
-            {isExportingExcel ? (
-              <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
-            ) : (
-              <Download className="w-4 h-4 text-teal-600" />
-            )}
-            <span>Exportar Excel</span>
-          </button>
+          {can('products:excel_export') && (
+            <button
+              onClick={handleExportExcel}
+              disabled={isExportingExcel}
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold rounded-xl border border-slate-200/90 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+              title="Exportar catálogo completo a Excel (.xlsx) sin columna imagen"
+            >
+              {isExportingExcel ? (
+                <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
+              ) : (
+                <Download className="w-4 h-4 text-teal-600" />
+              )}
+              <span>Exportar Excel</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => {
-              setExcelFile(null);
-              setExcelError(null);
-              setExcelSummary(null);
-              setShowExcelModal(true);
-            }}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold rounded-xl transition-all cursor-pointer"
-            title="Importar y alinear productos desde un archivo Excel (.xlsx)"
-          >
-            <Upload className="w-4 h-4 text-emerald-700" />
-            <span>Importar Excel</span>
-          </button>
+          {can('products:excel_import') && (
+            <button
+              onClick={() => {
+                setExcelFile(null);
+                setExcelError(null);
+                setExcelSummary(null);
+                setShowExcelModal(true);
+              }}
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold rounded-xl transition-all cursor-pointer"
+              title="Importar y alinear productos desde un archivo Excel (.xlsx)"
+            >
+              <Upload className="w-4 h-4 text-emerald-700" />
+              <span>Importar Excel</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => {
-              setFormError(null);
-              setShowAddModal(true);
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Nuevo Producto
-          </button>
+          {can('products:create') && (
+            <button
+              onClick={() => {
+                setFormError(null);
+                setShowAddModal(true);
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Nuevo Producto
+            </button>
+          )}
         </div>
       </div>
 

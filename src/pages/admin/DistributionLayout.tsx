@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Boxes, CarFront, Map, Route as RouteIcon, Truck, Users } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 
 const SUB_NAV = [
   {
@@ -8,34 +9,46 @@ const SUB_NAV = [
     label: 'Planificar y Cargar',
     icon: Map,
     end: true,
+    requiredAny: ['delivery:read_pool'],
   },
   {
     to: '/admin/reparto/viajes',
     label: 'Viajes',
     icon: RouteIcon,
     end: false,
+    requiredAny: ['delivery:trips_read_all', 'delivery:trips_read_assigned'],
   },
   {
     to: '/admin/reparto/stock-transito',
     label: 'Stock en Transporte',
     icon: Boxes,
     end: false,
+    requiredAny: ['delivery:read_stock_transit'],
   },
   {
     to: '/admin/reparto/vehiculos',
     label: 'Vehículos',
     icon: CarFront,
     end: false,
+    requiredAny: ['delivery:vehicles_read'],
   },
   {
     to: '/admin/reparto/repartidores',
     label: 'Repartidores',
     icon: Users,
     end: false,
+    requiredAny: ['delivery:drivers_manage'],
   },
 ];
 
 export const DistributionLayout: React.FC = () => {
+  const { canAny } = useAuth();
+
+  const visibleNav = useMemo(
+    () => SUB_NAV.filter((item) => canAny(item.requiredAny)),
+    [canAny],
+  );
+
   return (
     <div className="space-y-6">
       <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
@@ -57,7 +70,7 @@ export const DistributionLayout: React.FC = () => {
           aria-label="Secciones de Repartición y Rutas"
           className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pt-2 border-t border-slate-100"
         >
-          {SUB_NAV.map((item) => {
+          {visibleNav.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink

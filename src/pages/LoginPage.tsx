@@ -51,6 +51,8 @@ export const LoginPage: React.FC = () => {
         navigate('/admin');
       } else if (sessionUser.profile === 'COMMERCE') {
         navigate('/portal');
+      } else if (sessionUser.profile === 'DRIVER') {
+        setError('Las cuentas de repartidor se utilizan desde la aplicación móvil de Distrisoft.');
       }
     } catch (err: any) {
       setError(err?.message || 'Error al iniciar sesión. Verificá tus credenciales.');

@@ -1,8 +1,9 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ActionRoute } from '@/components/ActionRoute';
 import { AdminLayout } from '@/components/AdminLayout';
 import { CommerceLayout } from '@/components/CommerceLayout';
-import { AuthProvider } from '@/context/AuthContext';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
 import { AdminBillingPage } from '@/pages/admin/AdminBillingPage';
 import { AdminCommercesPage } from '@/pages/admin/AdminCommercesPage';
@@ -12,8 +13,10 @@ import { AdminDistributionPage } from '@/pages/admin/AdminDistributionPage';
 import { AdminDriversPage } from '@/pages/admin/AdminDriversPage';
 import { AdminOrdersPage } from '@/pages/admin/AdminOrdersPage';
 import { AdminProductsPage } from '@/pages/admin/AdminProductsPage';
+import { AdminProfilesPage } from '@/pages/admin/AdminProfilesPage';
 import { AdminStockInTransitPage } from '@/pages/admin/AdminStockInTransitPage';
 import { AdminTripsPage } from '@/pages/admin/AdminTripsPage';
+import { AdminUsersPage } from '@/pages/admin/AdminUsersPage';
 import { AdminVehiclesPage } from '@/pages/admin/AdminVehiclesPage';
 import { DistributionLayout } from '@/pages/admin/DistributionLayout';
 import { LandingPage } from '@/pages/LandingPage';
@@ -23,6 +26,33 @@ import { PortalCartPage } from '@/pages/portal/PortalCartPage';
 import { PortalCatalogPage } from '@/pages/portal/PortalCatalogPage';
 import { PortalOrdersPage } from '@/pages/portal/PortalOrdersPage';
 import { PortalProfilePage } from '@/pages/portal/PortalProfilePage';
+
+const AdminIndexLanding: React.FC = () => {
+  const { canAny } = useAuth();
+
+  if (canAny(['orders:read_all', 'accounting:read', 'commerces:read'])) {
+    return <AdminDashboardPage />;
+  }
+  if (canAny(['catalog:read'])) return <Navigate to="/admin/productos" replace />;
+  if (canAny(['current_account:read_all']))
+    return <Navigate to="/admin/cuentas-corrientes" replace />;
+  if (canAny(['delivery:read_pool'])) return <Navigate to="/admin/reparto" replace />;
+  if (canAny(['delivery:trips_read_all'])) return <Navigate to="/admin/reparto/viajes" replace />;
+  if (canAny(['delivery:read_stock_transit']))
+    return <Navigate to="/admin/reparto/stock-transito" replace />;
+  if (canAny(['delivery:vehicles_read'])) return <Navigate to="/admin/reparto/vehiculos" replace />;
+  if (canAny(['delivery:drivers_manage']))
+    return <Navigate to="/admin/reparto/repartidores" replace />;
+  if (canAny(['stock_purchases:read'])) return <Navigate to="/admin/facturacion" replace />;
+  if (canAny(['profiles:read'])) return <Navigate to="/admin/perfiles" replace />;
+  if (canAny(['users:read'])) return <Navigate to="/admin/usuarios" replace />;
+
+  return (
+    <ActionRoute anyOf={['orders:read_all', 'accounting:read', 'commerces:read']}>
+      <AdminDashboardPage />
+    </ActionRoute>
+  );
+};
 
 export function App() {
   return (
@@ -51,19 +81,120 @@ export function App() {
 
             {/* Admin Protected Routes */}
             <Route path="/admin" element={<AdminLayout />}>
-              <Route index element={<AdminDashboardPage />} />
-              <Route path="pedidos" element={<AdminOrdersPage />} />
-              <Route path="reparto" element={<DistributionLayout />}>
-                <Route index element={<AdminDistributionPage />} />
-                <Route path="viajes" element={<AdminTripsPage />} />
-                <Route path="stock-transito" element={<AdminStockInTransitPage />} />
-                <Route path="vehiculos" element={<AdminVehiclesPage />} />
-                <Route path="repartidores" element={<AdminDriversPage />} />
+              <Route index element={<AdminIndexLanding />} />
+              <Route
+                path="pedidos"
+                element={
+                  <ActionRoute anyOf={['orders:read_all']}>
+                    <AdminOrdersPage />
+                  </ActionRoute>
+                }
+              />
+              <Route
+                path="reparto"
+                element={
+                  <ActionRoute
+                    anyOf={[
+                      'delivery:read_pool',
+                      'delivery:trips_read_all',
+                      'delivery:read_stock_transit',
+                      'delivery:vehicles_read',
+                      'delivery:drivers_manage',
+                    ]}
+                  >
+                    <DistributionLayout />
+                  </ActionRoute>
+                }
+              >
+                <Route
+                  index
+                  element={
+                    <ActionRoute anyOf={['delivery:read_pool']}>
+                      <AdminDistributionPage />
+                    </ActionRoute>
+                  }
+                />
+                <Route
+                  path="viajes"
+                  element={
+                    <ActionRoute anyOf={['delivery:trips_read_all', 'delivery:trips_read_assigned']}>
+                      <AdminTripsPage />
+                    </ActionRoute>
+                  }
+                />
+                <Route
+                  path="stock-transito"
+                  element={
+                    <ActionRoute anyOf={['delivery:read_stock_transit']}>
+                      <AdminStockInTransitPage />
+                    </ActionRoute>
+                  }
+                />
+                <Route
+                  path="vehiculos"
+                  element={
+                    <ActionRoute anyOf={['delivery:vehicles_read']}>
+                      <AdminVehiclesPage />
+                    </ActionRoute>
+                  }
+                />
+                <Route
+                  path="repartidores"
+                  element={
+                    <ActionRoute anyOf={['delivery:drivers_manage']}>
+                      <AdminDriversPage />
+                    </ActionRoute>
+                  }
+                />
               </Route>
-              <Route path="comercios" element={<AdminCommercesPage />} />
-              <Route path="cuentas-corrientes" element={<AdminCurrentAccountsPage />} />
-              <Route path="productos" element={<AdminProductsPage />} />
-              <Route path="facturacion" element={<AdminBillingPage />} />
+              <Route
+                path="comercios"
+                element={
+                  <ActionRoute anyOf={['commerces:read']}>
+                    <AdminCommercesPage />
+                  </ActionRoute>
+                }
+              />
+              <Route
+                path="cuentas-corrientes"
+                element={
+                  <ActionRoute anyOf={['current_account:read_all']}>
+                    <AdminCurrentAccountsPage />
+                  </ActionRoute>
+                }
+              />
+              <Route
+                path="productos"
+                element={
+                  <ActionRoute anyOf={['catalog:read']}>
+                    <AdminProductsPage />
+                  </ActionRoute>
+                }
+              />
+              <Route
+                path="facturacion"
+                element={
+                  <ActionRoute anyOf={['accounting:read', 'stock_purchases:read']}>
+                    <AdminBillingPage />
+                  </ActionRoute>
+                }
+              />
+              <Route
+                path="perfiles"
+                element={
+                  <ActionRoute anyOf={['profiles:read']}>
+                    <AdminProfilesPage />
+                  </ActionRoute>
+                }
+              />
+              <Route
+                path="usuarios"
+                element={
+                  <ActionRoute anyOf={['users:read']}>
+                    <AdminUsersPage />
+                  </ActionRoute>
+                }
+              />
             </Route>
 
             {/* Fallback */}
