@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   ClipboardCopy,
   Edit3,
+  ExternalLink,
   History,
   KeyRound,
   Loader2,
@@ -12,7 +15,6 @@ import {
   RefreshCw,
   Search,
   Shield,
-  SlidersHorizontal,
   Trash2,
   Users,
   X,
@@ -22,20 +24,23 @@ import { services } from '@/services';
 import { accessControlService } from '@/services/access-control.service';
 import type {
   AccessProfileView,
-  ActionDefinition,
   AppProfile,
   Commerce,
   IssuedUserCredentials,
   ManagedUser,
-  PermissionOverrideEffect,
   SecurityAuditEntry,
-  UserActionOverride,
 } from '@/types';
 
 const ROLE_LABELS: Record<AppProfile, string> = {
   ADMIN: 'Interno / Consola',
   DRIVER: 'Repartidor',
   COMMERCE: 'Comercio',
+};
+
+const ROLE_BADGE_STYLES: Record<AppProfile, string> = {
+  ADMIN: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  DRIVER: 'bg-sky-50 text-sky-700 border-sky-200',
+  COMMERCE: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 };
 
 const AUDIT_LABELS: Record<string, string> = {
@@ -89,11 +94,7 @@ export const AdminUsersPage: React.FC = () => {
   const [formProfileId, setFormProfileId] = useState('');
   const [formCommerceId, setFormCommerceId] = useState('');
   const [formActive, setFormActive] = useState(true);
-  const [formOverrides, setFormOverrides] = useState<UserActionOverride[]>([]);
-  const [overridesOpen, setOverridesOpen] = useState(false);
-  const [roleActions, setRoleActions] = useState<ActionDefinition[]>([]);
-  const [overrideActionCode, setOverrideActionCode] = useState('');
-  const [overrideEffect, setOverrideEffect] = useState<PermissionOverrideEffect>('GRANT');
+  const [modalRoleFilter, setModalRoleFilter] = useState<AppProfile | 'ALL'>('ALL');
   const [saving, setSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
@@ -174,23 +175,10 @@ export const AdminUsersPage: React.FC = () => {
     [profiles, formProfileId],
   );
 
-  useEffect(() => {
-    if (!modalOpen || !selectedProfile) return;
-    let active = true;
-    accessControlService
-      .getActionsCatalog(selectedProfile.baseRole)
-      .then((res) => {
-        if (!active) return;
-        setRoleActions(res.actions);
-        if (res.actions.length > 0 && !overrideActionCode) {
-          setOverrideActionCode(res.actions[0].code);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [modalOpen, selectedProfile, overrideActionCode]);
+  const visibleModalProfiles = useMemo(() => {
+    if (modalRoleFilter === 'ALL') return profiles;
+    return profiles.filter((p) => p.baseRole === modalRoleFilter);
+  }, [profiles, modalRoleFilter]);
 
   const openCreateModal = () => {
     setEditingUser(null);
@@ -204,8 +192,7 @@ export const AdminUsersPage: React.FC = () => {
     setFormProfileId(defaultProfile?.id || '');
     setFormCommerceId('');
     setFormActive(true);
-    setFormOverrides([]);
-    setOverridesOpen(false);
+    setModalRoleFilter('ALL');
     setModalError(null);
     setModalOpen(true);
   };
@@ -218,22 +205,9 @@ export const AdminUsersPage: React.FC = () => {
     setFormProfileId(u.profile?.id || '');
     setFormCommerceId(u.commerceId || '');
     setFormActive(u.active);
-    setFormOverrides(u.actionOverrides || []);
-    setOverridesOpen((u.actionOverrides?.length ?? 0) > 0);
+    setModalRoleFilter('ALL');
     setModalError(null);
     setModalOpen(true);
-  };
-
-  const handleAddOverride = () => {
-    if (!overrideActionCode) return;
-    setFormOverrides((prev) => {
-      const filtered = prev.filter((item) => item.actionCode !== overrideActionCode);
-      return [...filtered, { actionCode: overrideActionCode, effect: overrideEffect }];
-    });
-  };
-
-  const handleRemoveOverride = (code: string) => {
-    setFormOverrides((prev) => prev.filter((item) => item.actionCode !== code));
   };
 
   const handleSaveUser = async (e: React.FormEvent) => {
@@ -242,12 +216,12 @@ export const AdminUsersPage: React.FC = () => {
     setModalError(null);
 
     if (!formProfileId) {
-      setModalError('Seleccioná un perfil de acceso para el usuario.');
+      setModalError('Seleccioná un rol para el usuario.');
       return;
     }
 
     if (selectedProfile?.baseRole === 'COMMERCE' && !formCommerceId) {
-      setModalError('Un usuario de canal Comercio debe estar vinculado a un comercio.');
+      setModalError('Un usuario con rol de Comercio debe estar vinculado a un comercio.');
       return;
     }
 
@@ -262,7 +236,6 @@ export const AdminUsersPage: React.FC = () => {
           commerceId:
             selectedProfile?.baseRole === 'COMMERCE' ? formCommerceId : null,
           active: formActive,
-          actionOverrides: formOverrides,
         });
         setFeedback(`Usuario "${updated.displayName}" actualizado correctamente.`);
         if (currentUser?.userId === updated.id) {
@@ -277,7 +250,6 @@ export const AdminUsersPage: React.FC = () => {
           commerceId:
             selectedProfile?.baseRole === 'COMMERCE' ? formCommerceId : null,
           active: formActive,
-          actionOverrides: formOverrides.length > 0 ? formOverrides : undefined,
         });
         setFeedback(`Usuario "${result.user.displayName}" creado correctamente.`);
         setCredentialsModal(result.credentials);
@@ -377,7 +349,7 @@ export const AdminUsersPage: React.FC = () => {
               Usuarios y Accesos
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Administrá las cuentas del sistema, asignales perfiles personalizados y ajustá excepciones puntuales.
+              Administrá las cuentas del sistema y asignales un rol de acceso. Podés cambiar el rol de cada usuario en cualquier momento.
             </p>
           </div>
         </div>
@@ -486,7 +458,7 @@ export const AdminUsersPage: React.FC = () => {
               }}
               className="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500"
             >
-              <option value="">Todos los perfiles</option>
+              <option value="">Todos los roles</option>
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -549,7 +521,7 @@ export const AdminUsersPage: React.FC = () => {
                   <thead className="bg-slate-50 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     <tr>
                       <th className="px-5 py-3">Usuario</th>
-                      <th className="px-5 py-3">Perfil asignado</th>
+                      <th className="px-5 py-3">Rol asignado</th>
                       <th className="px-5 py-3">Permisos</th>
                       <th className="px-5 py-3">Estado</th>
                       {canManage && <th className="px-5 py-3 text-right">Acciones</th>}
@@ -583,7 +555,7 @@ export const AdminUsersPage: React.FC = () => {
                           <td className="px-5 py-3.5">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="px-2 py-0.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">
-                                {u.effectiveActions.length} acciones
+                                {u.effectiveActions.length} permisos
                               </span>
                               {u.actionOverrides.length > 0 && (
                                 <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
@@ -614,7 +586,7 @@ export const AdminUsersPage: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => openEditModal(u)}
-                                    title="Editar usuario y perfil"
+                                    title="Editar usuario y rol"
                                     className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
                                   >
                                     <Edit3 className="w-4 h-4" />
@@ -829,42 +801,141 @@ export const AdminUsersPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                      Perfil de acceso *
-                    </label>
-                    <select
-                      value={formProfileId}
-                      onChange={(e) => setFormProfileId(e.target.value)}
-                      className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500"
-                      required
-                    >
-                      <option value="">Seleccionar perfil...</option>
-                      {profiles.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({ROLE_LABELS[p.baseRole]} · {p.actions.length} acc.)
-                        </option>
-                      ))}
-                    </select>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    {editingUser ? 'Nueva contraseña (opcional)' : 'Contraseña inicial (opcional)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={formPassword}
+                    onChange={(e) => setFormPassword(e.target.value)}
+                    placeholder={
+                      editingUser
+                        ? 'Dejar vacío para mantener la actual'
+                        : 'Vacío = generar automáticamente'
+                    }
+                    className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500"
+                  />
+                </div>
+
+                {/* Lista visual de roles */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                        Rol asignado *
+                      </label>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Seleccioná el rol que tendrá este usuario. Podés cambiarlo luego editando el usuario.
+                      </p>
+                    </div>
+                    {can('profiles:read') && (
+                      <Link
+                        to="/admin/perfiles"
+                        onClick={() => setModalOpen(false)}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-teal-700 hover:text-teal-800 shrink-0"
+                      >
+                        Administrar roles
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
+                    )}
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                      {editingUser ? 'Nueva contraseña (opcional)' : 'Contraseña inicial (opcional)'}
-                    </label>
-                    <input
-                      type="text"
-                      value={formPassword}
-                      onChange={(e) => setFormPassword(e.target.value)}
-                      placeholder={
-                        editingUser
-                          ? 'Dejar vacío para mantener la actual'
-                          : 'Vacío = generar automáticamente'
-                      }
-                      className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500"
-                    />
+                  {/* Filtro rápido por canal */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { value: 'ALL', label: `Todos (${profiles.length})` },
+                        {
+                          value: 'ADMIN',
+                          label: `Interno (${profiles.filter((p) => p.baseRole === 'ADMIN').length})`,
+                        },
+                        {
+                          value: 'DRIVER',
+                          label: `Repartidor (${profiles.filter((p) => p.baseRole === 'DRIVER').length})`,
+                        },
+                        {
+                          value: 'COMMERCE',
+                          label: `Comercio (${profiles.filter((p) => p.baseRole === 'COMMERCE').length})`,
+                        },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.value}
+                        type="button"
+                        onClick={() => setModalRoleFilter(tab.value)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                          modalRoleFilter === tab.value
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
                   </div>
+
+                  {visibleModalProfiles.length === 0 ? (
+                    <div className="p-4 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                      No hay roles disponibles en esta categoría.
+                    </div>
+                  ) : (
+                    <div
+                      role="radiogroup"
+                      aria-label="Seleccionar rol"
+                      className="max-h-56 overflow-y-auto space-y-2 pr-1"
+                    >
+                      {visibleModalProfiles.map((p) => {
+                        const isSelected = p.id === formProfileId;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            onClick={() => setFormProfileId(p.id)}
+                            className={`w-full text-left p-3 rounded-xl border transition-all flex items-start justify-between gap-3 cursor-pointer ${
+                              isSelected
+                                ? 'border-teal-500 bg-teal-50/60 ring-1 ring-teal-500/30'
+                                : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
+                            }`}
+                          >
+                            <div className="flex items-start gap-3 min-w-0">
+                              <span
+                                className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                                  isSelected
+                                    ? 'border-teal-600 bg-teal-600 text-white'
+                                    : 'border-slate-300 bg-white'
+                                }`}
+                              >
+                                {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-sm font-bold text-slate-900">
+                                    {p.name}
+                                  </span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${ROLE_BADGE_STYLES[p.baseRole]}`}
+                                  >
+                                    {ROLE_LABELS[p.baseRole]}
+                                  </span>
+                                </div>
+                                {p.description && (
+                                  <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
+                                    {p.description}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                            <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600 shrink-0 whitespace-nowrap">
+                              {p.actions.length} permisos
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {selectedProfile?.baseRole === 'COMMERCE' && (
@@ -888,7 +959,7 @@ export const AdminUsersPage: React.FC = () => {
                   </div>
                 )}
 
-                <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer pt-1">
                   <input
                     type="checkbox"
                     checked={formActive}
@@ -897,85 +968,6 @@ export const AdminUsersPage: React.FC = () => {
                   />
                   Usuario habilitado para iniciar sesión
                 </label>
-
-                {/* Excepciones puntuales GRANT/DENY */}
-                {selectedProfile && selectedProfile.code !== 'SYSTEM_ADMIN' && (
-                  <div className="border border-slate-200 rounded-xl overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={() => setOverridesOpen((v) => !v)}
-                      className="w-full px-4 py-3 bg-slate-50 flex items-center justify-between text-xs font-bold text-slate-700 cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <SlidersHorizontal className="w-4 h-4 text-teal-600" />
-                        Ajustes puntuales por usuario (GRANT / DENY) — opcional ({formOverrides.length})
-                      </span>
-                      <span className="text-slate-400">{overridesOpen ? 'Ocultar' : 'Mostrar'}</span>
-                    </button>
-
-                    {overridesOpen && (
-                      <div className="p-4 space-y-3 bg-white">
-                        <p className="text-xs text-slate-500">
-                          Permití o bloqueá una acción específica solo para este usuario sin modificar el perfil compartido.
-                        </p>
-                        <div className="flex flex-col sm:flex-row gap-2">
-                          <select
-                            value={overrideActionCode}
-                            onChange={(e) => setOverrideActionCode(e.target.value)}
-                            className="flex-1 px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white"
-                          >
-                            {roleActions.map((a) => (
-                              <option key={a.code} value={a.code}>
-                                [{a.groupLabel}] {a.label} ({a.code})
-                              </option>
-                            ))}
-                          </select>
-                          <select
-                            value={overrideEffect}
-                            onChange={(e) =>
-                              setOverrideEffect(e.target.value as PermissionOverrideEffect)
-                            }
-                            className="px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white font-bold"
-                          >
-                            <option value="GRANT">GRANT (Permitir)</option>
-                            <option value="DENY">DENY (Bloquear)</option>
-                          </select>
-                          <button
-                            type="button"
-                            onClick={handleAddOverride}
-                            className="px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold cursor-pointer"
-                          >
-                            Agregar
-                          </button>
-                        </div>
-
-                        {formOverrides.length > 0 && (
-                          <div className="flex flex-wrap gap-2 pt-1">
-                            {formOverrides.map((ov) => (
-                              <span
-                                key={ov.actionCode}
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${
-                                  ov.effect === 'GRANT'
-                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                    : 'bg-rose-50 text-rose-800 border-rose-200'
-                                }`}
-                              >
-                                {ov.effect}: {ov.actionCode}
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveOverride(ov.actionCode)}
-                                  className="hover:opacity-70 cursor-pointer"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
 
               <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex justify-end gap-3">
