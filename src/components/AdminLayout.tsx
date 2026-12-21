@@ -3,8 +3,6 @@ import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Boxes,
   Database,
-  ExternalLink,
-  Globe,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -14,7 +12,6 @@ import {
   ShoppingBag,
   Store,
   Truck,
-  User,
   Users,
   Wallet,
   X,
@@ -137,7 +134,7 @@ export const AdminLayout: React.FC = () => {
       end={item.end}
       onClick={() => setSidebarOpen(false)}
       className={({ isActive }) =>
-        `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+        `flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all ${
           isActive
             ? 'bg-teal-500 text-white font-bold shadow-md shadow-teal-500/20'
             : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
@@ -161,88 +158,51 @@ export const AdminLayout: React.FC = () => {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-slate-900 text-slate-300 flex flex-col justify-between transition-transform duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-slate-900 text-slate-300 flex flex-col overflow-hidden transition-transform duration-300 ease-in-out lg:sticky lg:top-0 lg:bottom-auto lg:self-start lg:h-screen lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex-1 min-h-0 overflow-y-auto">
-          {/* Brand header */}
-          <div className="h-18 px-6 border-b border-slate-800 flex items-center justify-between">
-            <Link to="/admin" className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center text-white shadow-md shadow-teal-500/20">
-                <Boxes className="w-5 h-5" />
-              </div>
-              <div>
-                <span className="text-lg font-black tracking-tight text-white">Distrisoft</span>
-                <span className="block text-[10px] font-bold text-teal-400 tracking-wider uppercase truncate max-w-[140px]">
-                  {profileBadge}
-                </span>
-              </div>
-            </Link>
-            <button
-              onClick={() => setSidebarOpen(false)}
-              className="p-1.5 text-slate-400 hover:text-white rounded-lg lg:hidden"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Navigation links */}
-          <div className="px-3 py-6 space-y-6">
-            {visibleOperations.length > 0 && (
-              <div className="space-y-1">
-                <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Operaciones
-                </div>
-                {visibleOperations.map(renderNavLink)}
-              </div>
-            )}
-
-            {visibleSecurity.length > 0 && (
-              <div className="space-y-1 pt-5 border-t border-slate-800/90">
-                <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-teal-400/80">
-                  Accesos y Seguridad
-                </div>
-                {visibleSecurity.map(renderNavLink)}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Footer info & Logout */}
-        <div className="p-4 border-t border-slate-800 space-y-3 shrink-0">
-          <Link
-            to="/"
-            target="_blank"
-            className="flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-400 hover:text-white bg-slate-800/50 hover:bg-slate-800 rounded-xl transition-colors"
-          >
-            <span className="flex items-center gap-2">
-              <Globe className="w-4 h-4 text-teal-400" />
-              Ver Landing Web
-            </span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
-
-          <div className="p-3 bg-slate-800/70 rounded-xl flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-teal-400 shrink-0 font-bold text-xs">
-                <User className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-white truncate">{user.displayName}</p>
-                <p className="text-[10px] text-teal-400 font-semibold truncate">{profileBadge}</p>
-                <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
-              </div>
+        {/* Brand header */}
+        <div className="h-18 px-6 border-b border-slate-800 flex items-center justify-between shrink-0">
+          <Link to="/admin" className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center text-white shadow-md shadow-teal-500/20">
+              <Boxes className="w-5 h-5" />
             </div>
-            <button
-              onClick={handleLogout}
-              className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
-              title="Cerrar sesión"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
+            <div>
+              <span className="text-lg font-black tracking-tight text-white">Distrisoft</span>
+              <span className="block text-[10px] font-bold text-teal-400 tracking-wider uppercase truncate max-w-[140px]">
+                {profileBadge}
+              </span>
+            </div>
+          </Link>
+          <button
+            onClick={() => setSidebarOpen(false)}
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg lg:hidden"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
+
+        {/* Navigation links */}
+        <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-4 space-y-4">
+          {visibleOperations.length > 0 && (
+            <div className="space-y-1">
+              <div className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Operaciones
+              </div>
+              {visibleOperations.map(renderNavLink)}
+            </div>
+          )}
+
+          {visibleSecurity.length > 0 && (
+            <div className="space-y-1 pt-4 border-t border-slate-800/90">
+              <div className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-teal-400/80">
+                Accesos y Seguridad
+              </div>
+              {visibleSecurity.map(renderNavLink)}
+            </div>
+          )}
+        </nav>
       </aside>
 
       {/* Main Content Area */}
@@ -272,6 +232,15 @@ export const AdminLayout: React.FC = () => {
               <Database className="w-3.5 h-3.5 text-emerald-600" />
               API Conectada
             </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 border border-slate-200/80 hover:border-rose-200 transition-colors cursor-pointer"
+              title="Cerrar sesión"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">Salir</span>
+            </button>
           </div>
         </header>
 
