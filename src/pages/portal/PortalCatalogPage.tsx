@@ -78,16 +78,36 @@ export const PortalCatalogPage: React.FC = () => {
   // Novedades: tomamos los primeros 6 productos activos del catálogo
   const newArrivals = products.slice(0, 6);
 
+  const categoryNameById = React.useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name])),
+    [categories],
+  );
+
   const filteredProducts = products.filter((p) => {
-    if (selectedCategoryId !== 'ALL' && p.categoryId !== selectedCategoryId) {
-      return false;
+    if (selectedCategoryId !== 'ALL') {
+      const inCategory =
+        p.categoryId === selectedCategoryId ||
+        (Array.isArray(p.categoryIds) && p.categoryIds.includes(selectedCategoryId)) ||
+        (Array.isArray(p.categories) && p.categories.some((c) => c.id === selectedCategoryId));
+      if (!inCategory) return false;
     }
     if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase();
-      const matchName = p.name.toLowerCase().includes(q);
-      const matchBrand = p.brand.toLowerCase().includes(q);
-      const matchSku = p.sku.toLowerCase().includes(q);
-      return matchName || matchBrand || matchSku;
+      const norm = (value: string) =>
+        value
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase();
+      const q = norm(searchTerm.trim());
+      const matchName = norm(p.name).includes(q);
+      const matchBrand = norm(p.brand).includes(q);
+      const matchSku = norm(p.sku).includes(q);
+      const categoryNames = [
+        ...(p.categories?.map((c) => c.name) ?? []),
+        ...(p.categoryIds?.map((id) => categoryNameById.get(id) ?? '') ?? []),
+        categoryNameById.get(p.categoryId) ?? '',
+      ];
+      const matchCategory = categoryNames.some((name) => name && norm(name).includes(q));
+      return matchName || matchBrand || matchSku || matchCategory;
     }
     return true;
   });

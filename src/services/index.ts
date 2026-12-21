@@ -355,15 +355,47 @@ export const services = {
 
   // Products
   async listProducts(categoryId?: string, includeInactive = true): Promise<Product[]> {
-    const params = new URLSearchParams();
-    if (categoryId) params.set('categoryId', categoryId);
-    params.set('visibility', includeInactive ? 'all' : 'visible');
-    params.set('page', '1');
-    params.set('limit', '100');
-    const q = params.toString() ? `?${params.toString()}` : '';
-    const res = await apiRequest<any>(`/products${q}`);
-    const items = Array.isArray(res) ? res : res?.data ?? res?.items ?? [];
-    return items.map(mapApiProduct);
+    const allItems: Product[] = [];
+    const seenIds = new Set<string>();
+    const MAX_PAGES = 50;
+    let page = 1;
+
+    for (;;) {
+      const params = new URLSearchParams();
+      if (categoryId && categoryId !== 'ALL') params.set('categoryId', categoryId);
+      params.set('visibility', includeInactive ? 'all' : 'visible');
+      params.set('page', String(page));
+      params.set('limit', '100');
+
+      const res = await apiRequest<any>(`/products?${params.toString()}`);
+      const rawItems: any[] = Array.isArray(res) ? res : res?.data ?? res?.items ?? [];
+
+      for (const raw of rawItems) {
+        const mapped = mapApiProduct(raw);
+        if (!seenIds.has(mapped.id)) {
+          seenIds.add(mapped.id);
+          allItems.push(mapped);
+        }
+      }
+
+      if (Array.isArray(res) || rawItems.length === 0) {
+        break;
+      }
+
+      const totalPages =
+        typeof res?.meta?.totalPages === 'number'
+          ? res.meta.totalPages
+          : typeof res?.totalPages === 'number'
+            ? res.totalPages
+            : 1;
+
+      if (page >= totalPages || page >= MAX_PAGES) {
+        break;
+      }
+      page += 1;
+    }
+
+    return allItems;
   },
 
   async listProductsPaginated(filters?: {
@@ -599,10 +631,45 @@ export const services = {
 
   // Commerces
   async listCommerces(search?: string): Promise<Commerce[]> {
-    const params = search?.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
-    const res = await apiRequest<any>(`/commerces${params}`);
-    const items = Array.isArray(res) ? res : res?.items || [];
-    return items.map(mapApiCommerce);
+    const allItems: Commerce[] = [];
+    const seenIds = new Set<string>();
+    const MAX_PAGES = 50;
+    let page = 0;
+
+    for (;;) {
+      const params = new URLSearchParams({
+        page: String(page),
+        size: '100',
+      });
+      if (search?.trim()) {
+        params.set('search', search.trim());
+      }
+
+      const res = await apiRequest<any>(`/commerces?${params.toString()}`);
+      const rawItems: any[] = Array.isArray(res) ? res : res?.items || [];
+
+      for (const raw of rawItems) {
+        const mapped = mapApiCommerce(raw);
+        if (!seenIds.has(mapped.id)) {
+          seenIds.add(mapped.id);
+          allItems.push(mapped);
+        }
+      }
+
+      if (Array.isArray(res) || rawItems.length === 0) {
+        break;
+      }
+
+      const totalPages =
+        typeof res?.totalPages === 'number' ? res.totalPages : 1;
+
+      page += 1;
+      if (page >= totalPages || page >= MAX_PAGES) {
+        break;
+      }
+    }
+
+    return allItems;
   },
 
   async getCommerce(id: string): Promise<Commerce | null> {

@@ -1,24 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
-  Building2,
   CheckCircle2,
-  ChevronRight,
   Loader2,
   MapPin,
   Minus,
-  Package,
   Plus,
   Search,
   ShoppingCart,
   Store,
   Truck,
-  X,
 } from 'lucide-react';
 import { Modal } from '@/components/Modal';
 import { formatMoney, multiplyMoney, sumMoney } from '@/lib/money';
 import { services } from '@/services';
 import type {
+  Category,
   Commerce,
   CreateOrderAdminInput,
   DeliveryMode,
@@ -26,6 +23,25 @@ import type {
   OrderPaymentMethod,
   Product,
 } from '@/types';
+
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function productBelongsToCategory(product: Product, categoryId: string): boolean {
+  if (categoryId === 'ALL') return true;
+  if (product.categoryId === categoryId) return true;
+  if (Array.isArray(product.categoryIds) && product.categoryIds.includes(categoryId)) {
+    return true;
+  }
+  if (Array.isArray(product.categories)) {
+    return product.categories.some((c) => c.id === categoryId);
+  }
+  return false;
+}
 
 type AdminCreateOrderModalProps = {
   isOpen: boolean;
@@ -42,12 +58,14 @@ export const AdminCreateOrderModal: React.FC<AdminCreateOrderModalProps> = ({
 }) => {
   const [commerces, setCommerces] = useState<Commerce[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Form selections
   const [selectedCommerceId, setSelectedCommerceId] = useState<string>(initialCommerceId || '');
   const [searchTermCommerce, setSearchTermCommerce] = useState('');
   const [searchTermProduct, setSearchTermProduct] = useState('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ALL');
 
   // Cart: Map of productId -> quantity
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -66,26 +84,43 @@ export const AdminCreateOrderModal: React.FC<AdminCreateOrderModalProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setLoading(true);
-      Promise.all([services.listCommerces(), services.listProducts()])
-        .then(([commList, prodList]) => {
-          setCommerces(commList);
-          setProducts(prodList);
+    if (!isOpen) return;
+    let active = true;
+    setLoading(true);
+    setError(null);
+    Promise.all([
+      services.listCommerces(),
+      services.listProducts(undefined, false),
+      services.listCategories(),
+    ])
+      .then(([commList, prodList, catList]) => {
+        if (!active) return;
+        setCommerces(commList);
+        setProducts(prodList.filter((p) => p.active !== false));
+        setCategories(catList);
 
-          if (initialCommerceId) {
-            setSelectedCommerceId(initialCommerceId);
-            const found = commList.find((c) => c.id === initialCommerceId);
-            if (found) {
-              setRecipient(found.tradeName);
-              setPhone(found.phone);
-              setAddress(found.address);
-              setCity(found.city);
-            }
+        if (initialCommerceId) {
+          setSelectedCommerceId(initialCommerceId);
+          const found = commList.find((c) => c.id === initialCommerceId);
+          if (found) {
+            setRecipient(found.tradeName);
+            setPhone(found.phone);
+            setAddress(found.address);
+            setCity(found.city);
           }
-        })
-        .finally(() => setLoading(false));
-    }
+        }
+      })
+      .catch((err: any) => {
+        if (!active) return;
+        setError(err?.message || 'Error al cargar comercios y catálogo de productos');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [isOpen, initialCommerceId]);
 
   const handleSelectCommerce = (c: Commerce) => {
@@ -176,25 +211,39 @@ export const AdminCreateOrderModal: React.FC<AdminCreateOrderModalProps> = ({
     }
   };
 
+  const categoryNameById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name])),
+    [categories],
+  );
+
   const filteredCommerces = commerces.filter((c) => {
     if (!searchTermCommerce.trim()) return true;
-    const s = searchTermCommerce.toLowerCase();
+    const s = normalizeSearchText(searchTermCommerce.trim());
     return (
-      c.tradeName.toLowerCase().includes(s) ||
-      c.businessName.toLowerCase().includes(s) ||
-      c.taxId.includes(s)
+      normalizeSearchText(c.tradeName).includes(s) ||
+      normalizeSearchText(c.businessName).includes(s) ||
+      c.taxId.includes(searchTermCommerce.trim())
     );
   });
 
-  const filteredProducts = products.filter((p) => {
-    if (!searchTermProduct.trim()) return true;
-    const s = searchTermProduct.toLowerCase();
-    return (
-      p.name.toLowerCase().includes(s) ||
-      p.sku.toLowerCase().includes(s) ||
-      p.brand.toLowerCase().includes(s)
-    );
-  });
+  const filteredProducts = useMemo(() => {
+    const s = normalizeSearchText(searchTermProduct.trim());
+    return products.filter((p) => {
+      if (!productBelongsToCategory(p, selectedCategoryId)) return false;
+      if (!s) return true;
+      const categoryNames = [
+        ...(p.categories?.map((c) => c.name) ?? []),
+        ...(p.categoryIds?.map((id) => categoryNameById.get(id) ?? '') ?? []),
+        categoryNameById.get(p.categoryId) ?? '',
+      ];
+      return (
+        normalizeSearchText(p.name).includes(s) ||
+        normalizeSearchText(p.sku).includes(s) ||
+        normalizeSearchText(p.brand).includes(s) ||
+        categoryNames.some((name) => name && normalizeSearchText(name).includes(s))
+      );
+    });
+  }, [products, selectedCategoryId, searchTermProduct, categoryNameById]);
 
   return (
     <Modal
@@ -285,69 +334,117 @@ export const AdminCreateOrderModal: React.FC<AdminCreateOrderModalProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Catalog list with search */}
+            {/* Catalog list with search and category filter */}
             <div className="space-y-2 border border-slate-200 rounded-2xl p-3 bg-slate-50/50">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                <input
-                  type="text"
-                  placeholder="Filtrar catálogo..."
-                  value={searchTermProduct}
-                  onChange={(e) => setSearchTermProduct(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
-                />
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    placeholder="Buscar por nombre, marca, SKU o categoría..."
+                    value={searchTermProduct}
+                    onChange={(e) => setSearchTermProduct(e.target.value)}
+                    className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+                {categories.length > 0 && (
+                  <select
+                    aria-label="Filtrar por categoría"
+                    value={selectedCategoryId}
+                    onChange={(e) => setSelectedCategoryId(e.target.value)}
+                    className="sm:w-40 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-700"
+                  >
+                    <option value="ALL">Todas las categorías</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
-              <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 pr-1 space-y-1">
-                {filteredProducts.map((p) => {
-                  const qtyInCart = cart[p.id] || 0;
-                  const lowOrNegative = p.availableStock <= 0 || qtyInCart > p.availableStock;
-                  return (
-                    <div
-                      key={p.id}
-                      className="p-2 bg-white rounded-xl border border-slate-100 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-bold text-slate-800 truncate">{p.name}</p>
-                        <p className="text-[10px] text-slate-400">
-                          {p.sku} · {formatMoney(p.price)} ·{' '}
-                          <span className={lowOrNegative ? 'text-amber-600 font-semibold' : ''}>
-                            Stock: {p.availableStock}
-                            {p.availableStock <= 0
-                              ? ' (sin stock · permitido)'
-                              : qtyInCart > p.availableStock
-                                ? ' (supera stock · permitido)'
-                                : ''}
-                          </span>
-                        </p>
-                      </div>
+              <div className="flex items-center justify-between text-[11px] text-slate-500 px-0.5">
+                <span>
+                  {loading
+                    ? 'Cargando catálogo...'
+                    : `${filteredProducts.length} de ${products.length} productos`}
+                </span>
+                {(searchTermProduct.trim() || selectedCategoryId !== 'ALL') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchTermProduct('');
+                      setSelectedCategoryId('ALL');
+                    }}
+                    className="text-teal-700 hover:text-teal-900 font-semibold cursor-pointer"
+                  >
+                    Limpiar filtros
+                  </button>
+                )}
+              </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {qtyInCart > 0 && (
+              {loading ? (
+                <div className="py-10 text-center text-slate-400">
+                  <Loader2 className="w-5 h-5 animate-spin mx-auto mb-1 text-teal-600" />
+                  Cargando productos...
+                </div>
+              ) : filteredProducts.length === 0 ? (
+                <p className="py-8 text-center text-slate-400">
+                  No se encontraron productos que coincidan con el filtro.
+                </p>
+              ) : (
+                <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 pr-1 space-y-1">
+                  {filteredProducts.map((p) => {
+                    const qtyInCart = cart[p.id] || 0;
+                    const lowOrNegative = p.availableStock <= 0 || qtyInCart > p.availableStock;
+                    return (
+                      <div
+                        key={p.id}
+                        className="p-2 bg-white rounded-xl border border-slate-100 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-800 truncate">{p.name}</p>
+                          <p className="text-[10px] text-slate-400">
+                            {p.sku} · {formatMoney(p.price)} ·{' '}
+                            <span className={lowOrNegative ? 'text-amber-600 font-semibold' : ''}>
+                              Stock: {p.availableStock}
+                              {p.availableStock <= 0
+                                ? ' (sin stock · permitido)'
+                                : qtyInCart > p.availableStock
+                                  ? ' (supera stock · permitido)'
+                                  : ''}
+                            </span>
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {qtyInCart > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateQuantity(p.id, -1)}
+                              className="p-1 text-slate-500 hover:bg-slate-100 rounded cursor-pointer"
+                            >
+                              <Minus className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {qtyInCart > 0 && (
+                            <span className="font-bold px-1 text-teal-700">{qtyInCart}</span>
+                          )}
                           <button
                             type="button"
-                            onClick={() => handleUpdateQuantity(p.id, -1)}
-                            className="p-1 text-slate-500 hover:bg-slate-100 rounded cursor-pointer"
+                            onClick={() => handleUpdateQuantity(p.id, 1)}
+                            disabled={qtyInCart >= 9999}
+                            className="p-1 bg-teal-50 hover:bg-teal-600 text-teal-700 hover:text-white rounded transition-colors disabled:opacity-30 cursor-pointer"
                           >
-                            <Minus className="w-3.5 h-3.5" />
+                            <Plus className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                        {qtyInCart > 0 && (
-                          <span className="font-bold px-1 text-teal-700">{qtyInCart}</span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateQuantity(p.id, 1)}
-                          disabled={qtyInCart >= 9999}
-                          className="p-1 bg-teal-50 hover:bg-teal-600 text-teal-700 hover:text-white rounded transition-colors disabled:opacity-30 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Current Cart Summary */}

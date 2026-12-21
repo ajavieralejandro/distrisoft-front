@@ -15,6 +15,7 @@ import { Modal } from '@/components/Modal';
 import { compareMoney, formatMoney, multiplyMoney, sumMoney } from '@/lib/money';
 import { services } from '@/services';
 import type {
+  Category,
   DeliveryMode,
   Order,
   OrderItem,
@@ -22,6 +23,25 @@ import type {
   Product,
   UpdateOrderAdminInput,
 } from '@/types';
+
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function productBelongsToCategory(product: Product, categoryId: string): boolean {
+  if (categoryId === 'ALL') return true;
+  if (product.categoryId === categoryId) return true;
+  if (Array.isArray(product.categoryIds) && product.categoryIds.includes(categoryId)) {
+    return true;
+  }
+  if (Array.isArray(product.categories)) {
+    return product.categories.some((c) => c.id === categoryId);
+  }
+  return false;
+}
 
 type AdminEditOrderModalProps = {
   isOpen: boolean;
@@ -46,8 +66,10 @@ export const AdminEditOrderModal: React.FC<AdminEditOrderModalProps> = ({
   onOrderUpdated,
 }) => {
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [searchTermProduct, setSearchTermProduct] = useState('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ALL');
 
   const [lines, setLines] = useState<EditableLine[]>(() =>
     order.items.map((item) => ({
@@ -77,10 +99,16 @@ export const AdminEditOrderModal: React.FC<AdminEditOrderModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
-    services
-      .listProducts(undefined, false)
-      .then((list) => {
-        if (active) setProducts(list);
+    setLoadingCatalog(true);
+    Promise.all([
+      services.listProducts(undefined, false),
+      services.listCategories(),
+    ])
+      .then(([list, catList]) => {
+        if (active) {
+          setProducts(list.filter((p) => p.active !== false));
+          setCategories(catList);
+        }
       })
       .catch((err: any) => {
         if (active) setError(err?.message || 'Error al cargar catálogo de productos');
@@ -99,24 +127,41 @@ export const AdminEditOrderModal: React.FC<AdminEditOrderModalProps> = ({
     [products],
   );
 
+  const categoryNameById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name])),
+    [categories],
+  );
+
   const existingIds = useMemo(
     () => new Set(lines.map((l) => l.productId)),
     [lines],
   );
 
+  const availableCatalogCount = useMemo(
+    () => products.filter((p) => !existingIds.has(p.id)).length,
+    [products, existingIds],
+  );
+
   const filteredCatalog = useMemo(() => {
-    const s = searchTermProduct.trim().toLowerCase();
+    const s = normalizeSearchText(searchTermProduct.trim());
     return products
       .filter((p) => !existingIds.has(p.id))
+      .filter((p) => productBelongsToCategory(p, selectedCategoryId))
       .filter((p) => {
         if (!s) return true;
+        const categoryNames = [
+          ...(p.categories?.map((c) => c.name) ?? []),
+          ...(p.categoryIds?.map((id) => categoryNameById.get(id) ?? '') ?? []),
+          categoryNameById.get(p.categoryId) ?? '',
+        ];
         return (
-          p.name.toLowerCase().includes(s) ||
-          p.sku.toLowerCase().includes(s) ||
-          p.brand.toLowerCase().includes(s)
+          normalizeSearchText(p.name).includes(s) ||
+          normalizeSearchText(p.sku).includes(s) ||
+          normalizeSearchText(p.brand).includes(s) ||
+          categoryNames.some((name) => name && normalizeSearchText(name).includes(s))
         );
       });
-  }, [products, existingIds, searchTermProduct]);
+  }, [products, existingIds, selectedCategoryId, searchTermProduct, categoryNameById]);
 
   const nextTotal = useMemo(() => {
     if (lines.length === 0) return '0.00';
@@ -356,18 +401,42 @@ export const AdminEditOrderModal: React.FC<AdminEditOrderModalProps> = ({
 
             {/* Sumar productos del catálogo */}
             <div className="space-y-2 border border-slate-200 rounded-2xl p-3 bg-slate-50/60">
-              <span className="font-bold uppercase tracking-wider text-slate-500 block">
-                Sumar Producto del Catálogo
-              </span>
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                <input
-                  type="text"
-                  placeholder="Buscar por nombre, marca o SKU..."
-                  value={searchTermProduct}
-                  onChange={(e) => setSearchTermProduct(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
-                />
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold uppercase tracking-wider text-slate-500 block">
+                  Sumar Producto del Catálogo
+                </span>
+                {!loadingCatalog && (
+                  <span className="text-[11px] text-slate-500">
+                    {filteredCatalog.length} de {availableCatalogCount}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    placeholder="Buscar por nombre, marca, SKU o categoría..."
+                    value={searchTermProduct}
+                    onChange={(e) => setSearchTermProduct(e.target.value)}
+                    className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+                {categories.length > 0 && (
+                  <select
+                    aria-label="Filtrar por categoría"
+                    value={selectedCategoryId}
+                    onChange={(e) => setSelectedCategoryId(e.target.value)}
+                    className="sm:w-40 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-700"
+                  >
+                    <option value="ALL">Todas las categorías</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               {loadingCatalog ? (
@@ -381,7 +450,7 @@ export const AdminEditOrderModal: React.FC<AdminEditOrderModalProps> = ({
                 </p>
               ) : (
                 <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 pr-1 space-y-1">
-                  {filteredCatalog.slice(0, 30).map((p) => (
+                  {filteredCatalog.map((p) => (
                     <div
                       key={p.id}
                       className="p-2 bg-white rounded-xl border border-slate-100 flex items-center justify-between gap-2"
