@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Store,
   Truck,
+  User,
   Users,
   Wallet,
   X,
@@ -184,10 +185,10 @@ export const AdminLayout: React.FC = () => {
         </div>
 
         {/* Navigation links */}
-        <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-4 space-y-4">
+        <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-3">
           {visibleOperations.length > 0 && (
-            <div className="space-y-1">
-              <div className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <div className="space-y-0.5">
+              <div className="px-3 mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 Operaciones
               </div>
               {visibleOperations.map(renderNavLink)}
@@ -195,14 +196,39 @@ export const AdminLayout: React.FC = () => {
           )}
 
           {visibleSecurity.length > 0 && (
-            <div className="space-y-1 pt-4 border-t border-slate-800/90">
-              <div className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-teal-400/80">
+            <div className="space-y-0.5 pt-3 border-t border-slate-800/90">
+              <div className="px-3 mb-1 text-[10px] font-bold uppercase tracking-wider text-teal-400/80">
                 Accesos y Seguridad
               </div>
               {visibleSecurity.map(renderNavLink)}
             </div>
           )}
         </nav>
+
+        {/* Compact profile footer */}
+        <div className="px-3 py-2.5 border-t border-slate-800 shrink-0">
+          <div className="px-2.5 py-2 bg-slate-800/70 rounded-xl flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-teal-400 shrink-0">
+                <User className="w-3.5 h-3.5" />
+              </div>
+              <div className="min-w-0 leading-tight">
+                <p className="text-xs font-bold text-white truncate">{user.displayName}</p>
+                <p className="text-[10px] text-teal-400 font-semibold truncate">{profileBadge}</p>
+                <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-700 rounded-lg transition-colors shrink-0 cursor-pointer"
+              title="Cerrar sesión"
+              aria-label="Cerrar sesión"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
       </aside>
 
       {/* Main Content Area */}
@@ -232,15 +258,6 @@ export const AdminLayout: React.FC = () => {
               <Database className="w-3.5 h-3.5 text-emerald-600" />
               API Conectada
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 border border-slate-200/80 hover:border-rose-200 transition-colors cursor-pointer"
-              title="Cerrar sesión"
-            >
-              <LogOut className="w-4 h-4" />
-              <span className="hidden sm:inline">Salir</span>
-            </button>
           </div>
         </header>
 
