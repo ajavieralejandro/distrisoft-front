@@ -25,12 +25,15 @@ import { CommerceStatusBadge } from '@/components/Badge';
 import { Modal } from '@/components/Modal';
 import { AdminCreateOrderModal } from '@/components/AdminCreateOrderModal';
 import { CurrentAccountModal } from '@/components/CurrentAccountModal';
+import { useAuth } from '@/context/AuthContext';
 import { balanceColor } from '@/lib/account';
 import { formatMoney } from '@/lib/money';
 import { services } from '@/services';
 import type { Commerce } from '@/types';
 
 export const AdminCommercesPage: React.FC = () => {
+  const { can } = useAuth();
+  const canSeeAccounts = can('current_account:read_detail');
   const [commerces, setCommerces] = useState<Commerce[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -313,7 +316,7 @@ export const AdminCommercesPage: React.FC = () => {
                     <th className="py-3 px-4">Identificación Fiscal</th>
                     <th className="py-3 px-4">Ubicación / Contacto</th>
                     <th className="py-3 px-4">Etiquetas</th>
-                    <th className="py-3 px-4">Saldo / Límite</th>
+                    {canSeeAccounts && <th className="py-3 px-4">Saldo / Límite</th>}
                     <th className="py-3 px-4">Estado</th>
                     <th className="py-3 px-4 text-right">Acciones</th>
                   </tr>
@@ -359,21 +362,23 @@ export const AdminCommercesPage: React.FC = () => {
                         ))}
                       </div>
                     </td>
-                    <td className="py-3.5 px-4">
-                      <div
-                        className={`font-extrabold tabular-nums ${balanceColor(c.balance ?? '0')} ${
-                          Number(c.creditLimit) > 0 && Number(c.balance ?? 0) > Number(c.creditLimit)
-                            ? 'underline decoration-rose-400 decoration-2'
-                            : ''
-                        }`}
-                        title="Saldo de cuenta corriente"
-                      >
-                        {formatMoney(c.balance ?? '0')}
-                      </div>
-                      <div className="text-[11px] text-slate-400 tabular-nums">
-                        Límite {formatMoney(c.creditLimit)}
-                      </div>
-                    </td>
+                    {canSeeAccounts && (
+                      <td className="py-3.5 px-4">
+                        <div
+                          className={`font-extrabold tabular-nums ${balanceColor(c.balance ?? '0')} ${
+                            Number(c.creditLimit) > 0 && Number(c.balance ?? 0) > Number(c.creditLimit)
+                              ? 'underline decoration-rose-400 decoration-2'
+                              : ''
+                          }`}
+                          title="Saldo de cuenta corriente"
+                        >
+                          {formatMoney(c.balance ?? '0')}
+                        </div>
+                        <div className="text-[11px] text-slate-400 tabular-nums">
+                          Límite {formatMoney(c.creditLimit)}
+                        </div>
+                      </td>
+                    )}
                     <td className="py-3.5 px-4">
                       <CommerceStatusBadge status={c.status} />
                     </td>
@@ -386,13 +391,15 @@ export const AdminCommercesPage: React.FC = () => {
                         >
                           <ShoppingBag className="w-4 h-4" />
                         </button>
-                        <button
-                          onClick={() => setAccountCommerceId(c.id)}
-                          className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
-                          title="Cuenta corriente"
-                        >
-                          <Wallet className="w-4 h-4" />
-                        </button>
+                        {canSeeAccounts && (
+                          <button
+                            onClick={() => setAccountCommerceId(c.id)}
+                            className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                            title="Cuenta corriente"
+                          >
+                            <Wallet className="w-4 h-4" />
+                          </button>
+                        )}
                         <button
                           onClick={() => setViewingCommerce(c)}
                           className="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
@@ -836,27 +843,31 @@ export const AdminCommercesPage: React.FC = () => {
                 <span className="text-slate-500">Razón Social:</span>
                 <span className="font-bold text-slate-900">{viewingCommerce.businessName}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Límite de Crédito:</span>
-                <span className="font-bold text-teal-800">{formatMoney(viewingCommerce.creditLimit)}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500">Saldo cuenta corriente:</span>
-                <button
-                  onClick={() => {
-                    const targetId = viewingCommerce.id;
-                    setViewingCommerce(null);
-                    setAccountCommerceId(targetId);
-                  }}
-                  className={`inline-flex items-center gap-1 font-bold hover:underline cursor-pointer ${balanceColor(
-                    viewingCommerce.balance ?? '0',
-                  )}`}
-                  title="Ver estado de cuenta"
-                >
-                  <Wallet className="w-3.5 h-3.5" />
-                  {formatMoney(viewingCommerce.balance ?? '0')}
-                </button>
-              </div>
+              {canSeeAccounts && (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Límite de Crédito:</span>
+                    <span className="font-bold text-teal-800">{formatMoney(viewingCommerce.creditLimit)}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500">Saldo cuenta corriente:</span>
+                    <button
+                      onClick={() => {
+                        const targetId = viewingCommerce.id;
+                        setViewingCommerce(null);
+                        setAccountCommerceId(targetId);
+                      }}
+                      className={`inline-flex items-center gap-1 font-bold hover:underline cursor-pointer ${balanceColor(
+                        viewingCommerce.balance ?? '0',
+                      )}`}
+                      title="Ver estado de cuenta"
+                    >
+                      <Wallet className="w-3.5 h-3.5" />
+                      {formatMoney(viewingCommerce.balance ?? '0')}
+                    </button>
+                  </div>
+                </>
+              )}
               <div className="flex justify-between">
                 <span className="text-slate-500">Estado Comercial:</span>
                 <CommerceStatusBadge status={viewingCommerce.status} />

@@ -25,6 +25,7 @@ import {
   PaymentStatusBadge,
 } from '@/components/Badge';
 import { Modal } from '@/components/Modal';
+import { useAuth } from '@/context/AuthContext';
 import {
   outstandingOf,
   paymentStatusOf,
@@ -36,6 +37,7 @@ import { services } from '@/services';
 import type { Order, OrderStatus, PaymentMethod } from '@/types';
 
 export const AdminOrdersPage: React.FC = () => {
+  const { can } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -786,7 +788,7 @@ export const AdminOrdersPage: React.FC = () => {
                   Descargar PDF
                 </button>
 
-                {selectedOrder.status === 'PENDING' && (
+                {can('orders:update_status') && selectedOrder.status === 'PENDING' && (
                   <button
                     onClick={() => handleStatusChange('CONFIRMED')}
                     disabled={isActionLoading}
@@ -796,7 +798,7 @@ export const AdminOrdersPage: React.FC = () => {
                   </button>
                 )}
 
-                {selectedOrder.status === 'CONFIRMED' && (
+                {can('orders:update_status') && selectedOrder.status === 'CONFIRMED' && (
                   <button
                     onClick={() => handleStatusChange('PREPARING')}
                     disabled={isActionLoading}
@@ -806,7 +808,8 @@ export const AdminOrdersPage: React.FC = () => {
                   </button>
                 )}
 
-                {selectedOrder.status !== 'PENDING' &&
+                {can('delivery:stops_resolve') &&
+                  selectedOrder.status !== 'PENDING' &&
                   selectedOrder.status !== 'DELIVERED' &&
                   selectedOrder.status !== 'CANCELLED' && (
                     <button
@@ -823,29 +826,33 @@ export const AdminOrdersPage: React.FC = () => {
                     </button>
                   )}
 
-                {Number(outstandingOf(selectedOrder)) > 0 && selectedOrder.status !== 'CANCELLED' && (
-                  <button
-                    onClick={() => {
-                      setPaymentAmount(outstandingOf(selectedOrder));
-                      setShowPaymentModal(true);
-                    }}
-                    disabled={isActionLoading}
-                    className="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                  >
-                    <Banknote className="w-3.5 h-3.5" />
-                    Registrar Cobro
-                  </button>
-                )}
+                {can('payments:create_all') &&
+                  Number(outstandingOf(selectedOrder)) > 0 &&
+                  selectedOrder.status !== 'CANCELLED' && (
+                    <button
+                      onClick={() => {
+                        setPaymentAmount(outstandingOf(selectedOrder));
+                        setShowPaymentModal(true);
+                      }}
+                      disabled={isActionLoading}
+                      className="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <Banknote className="w-3.5 h-3.5" />
+                      Registrar Cobro
+                    </button>
+                  )}
 
-                {selectedOrder.status !== 'DELIVERED' && selectedOrder.status !== 'CANCELLED' && (
-                  <button
-                    onClick={() => handleStatusChange('CANCELLED')}
-                    disabled={isActionLoading}
-                    className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold rounded-xl border border-rose-200 transition-colors ml-auto cursor-pointer"
-                  >
-                    Cancelar Pedido
-                  </button>
-                )}
+                {can('orders:cancel') &&
+                  selectedOrder.status !== 'DELIVERED' &&
+                  selectedOrder.status !== 'CANCELLED' && (
+                    <button
+                      onClick={() => handleStatusChange('CANCELLED')}
+                      disabled={isActionLoading}
+                      className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold rounded-xl border border-rose-200 transition-colors ml-auto cursor-pointer"
+                    >
+                      Cancelar Pedido
+                    </button>
+                  )}
               </div>
             </div>
           </div>

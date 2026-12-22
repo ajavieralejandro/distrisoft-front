@@ -35,7 +35,7 @@ const OPERATIONS_NAV_ITEMS: SidebarNavItem[] = [
     label: 'Panel General',
     icon: <LayoutDashboard className="w-5 h-5" />,
     end: true,
-    requiredAny: ['orders:read_all', 'accounting:read', 'commerces:read'],
+    requiredAny: ['accounting:read'],
   },
   {
     to: '/admin/pedidos',

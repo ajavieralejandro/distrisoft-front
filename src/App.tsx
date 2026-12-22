@@ -32,9 +32,11 @@ import { PortalProfilePage } from '@/pages/portal/PortalProfilePage';
 const AdminIndexLanding: React.FC = () => {
   const { canAny } = useAuth();
 
-  if (canAny(['orders:read_all', 'accounting:read', 'commerces:read'])) {
+  if (canAny(['accounting:read'])) {
     return <AdminDashboardPage />;
   }
+  if (canAny(['orders:read_all'])) return <Navigate to="/admin/pedidos" replace />;
+  if (canAny(['commerces:read'])) return <Navigate to="/admin/comercios" replace />;
   if (canAny(['catalog:read'])) return <Navigate to="/admin/productos" replace />;
   if (canAny(['current_account:read_all']))
     return <Navigate to="/admin/cuentas-corrientes" replace />;
@@ -51,7 +53,7 @@ const AdminIndexLanding: React.FC = () => {
   if (canAny(['company:update'])) return <Navigate to="/admin/empresa" replace />;
 
   return (
-    <ActionRoute anyOf={['orders:read_all', 'accounting:read', 'commerces:read']}>
+    <ActionRoute anyOf={['accounting:read']}>
       <AdminDashboardPage />
     </ActionRoute>
   );
