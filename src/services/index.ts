@@ -1490,4 +1490,18 @@ export const services = {
     document.body.removeChild(a);
     window.URL.revokeObjectURL(blobUrl);
   },
+
+  // Company Settings (Distribuidora propia)
+  async getCompanySettings(): Promise<import('@/types').CompanySettings> {
+    return apiRequest<import('@/types').CompanySettings>('/company');
+  },
+
+  async updateCompanySettings(
+    payload: import('@/types').UpdateCompanySettingsPayload,
+  ): Promise<import('@/types').CompanySettings> {
+    return apiRequest<import('@/types').CompanySettings>('/company', {
+      method: 'PATCH',
+      body: payload,
+    });
+  },
 };

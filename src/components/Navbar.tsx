@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Boxes, Menu, ShieldCheck, Store, UserCheck, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useCompany } from '@/context/CompanyContext';
 
 type NavbarProps = {
   onOpenRegisterModal: () => void;
@@ -18,6 +19,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegisterModal }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { isAuthenticated, isAdmin } = useAuth();
+  const { company } = useCompany();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -43,7 +45,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegisterModal }) => {
               <Boxes className="w-5 h-5" />
             </div>
             <span className="text-xl font-extrabold tracking-tight text-stone-900">
-              Distri<span className="text-teal-600">soft</span>
+              {company.tradeName}
             </span>
           </Link>
 

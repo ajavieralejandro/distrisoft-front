@@ -806,3 +806,30 @@ export type SecurityAuditPage = {
   totalItems: number;
   totalPages: number;
 };
+
+// ==========================================
+// Configuración de la Distribuidora Propia
+// ==========================================
+export type CompanySettings = {
+  tradeName: string;
+  businessName: string;
+  tagline: string;
+  taxId: string;
+  taxCondition: string;
+  grossIncomeTax: string;
+  activityStartDate: string;
+  address: string;
+  city: string;
+  phone: string;
+  email: string;
+  businessHours: string;
+  receiptTitle: string;
+  receiptFooterNote: string;
+  bankName: string;
+  bankAccountHolder: string;
+  bankCbuCvu: string;
+  bankAlias: string;
+  updatedAt: string | null;
+};
+
+export type UpdateCompanySettingsPayload = Partial<Omit<CompanySettings, 'updatedAt'>>;

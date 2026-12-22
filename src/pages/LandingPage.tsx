@@ -19,6 +19,7 @@ import {
 import { CommerceRegistrationModal } from '@/components/CommerceRegistrationModal';
 import { Footer } from '@/components/Footer';
 import { Navbar } from '@/components/Navbar';
+import { useCompany } from '@/context/CompanyContext';
 import { formatMoney } from '@/lib/money';
 import { services } from '@/services';
 import type { Category, Product } from '@/types';
@@ -94,6 +95,7 @@ const SectionHeading: React.FC<{
 );
 
 export const LandingPage: React.FC = () => {
+  const { company } = useCompany();
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -116,8 +118,8 @@ export const LandingPage: React.FC = () => {
 
   const faqs = [
     {
-      q: '¿Qué comercios pueden registrarse en Distrisoft?',
-      a: 'Distrisoft está diseñado para comercios minoristas: almacenes, autoservicios, kioscos, minimarkets y gastronómicos que buscan abastecerse con listas de precios mayoristas transparentes.',
+      q: `¿Qué comercios pueden registrarse en ${company.tradeName}?`,
+      a: `${company.tradeName} está diseñado para comercios minoristas: almacenes, autoservicios, kioscos, minimarkets y gastronómicos que buscan abastecerse con listas de precios mayoristas transparentes.`,
     },
     {
       q: '¿Cómo funciona la línea de crédito y cuenta corriente?',
@@ -125,11 +127,11 @@ export const LandingPage: React.FC = () => {
     },
     {
       q: '¿Cuál es la frecuencia y zona de entrega?',
-      a: 'Contamos con recorridos diarios y programados en CABA y Gran Buenos Aires. El pedido se coordina con franja horaria para que no interrumpas la atención de tu local.',
+      a: 'Contamos con recorridos diarios y programados. El pedido se coordina con franja horaria para que no interrumpas la atención de tu local.',
     },
     {
       q: '¿Puedo comprar también desde el celular?',
-      a: '¡Sí! Distrisoft cuenta con su aplicación móvil oficial conectada en tiempo real al mismo catálogo y stock central.',
+      a: `¡Sí! ${company.tradeName} cuenta con aplicación móvil conectada en tiempo real al mismo catálogo y stock central.`,
     },
   ];
 
@@ -391,7 +393,7 @@ export const LandingPage: React.FC = () => {
       <section id="beneficios" className="py-24 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
-            eyebrow="¿Por qué Distrisoft?"
+            eyebrow={`¿Por qué ${company.tradeName}?`}
             title="Pensado para el comerciante de barrio"
             subtitle="Menos tiempo comprando, más tiempo atendiendo a tus clientes."
           />
@@ -519,7 +521,7 @@ export const LandingPage: React.FC = () => {
               </button>
             </div>
             <p className="text-sm text-stone-400">
-              ¿Sos administrador de Distrisoft?{' '}
+              ¿Sos administrador de {company.tradeName}?{' '}
               <Link to="/login" className="text-teal-300 hover:underline font-semibold">
                 Ingresá a la consola de gestión
               </Link>

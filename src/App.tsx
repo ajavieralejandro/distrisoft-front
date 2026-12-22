@@ -5,8 +5,10 @@ import { AdminLayout } from '@/components/AdminLayout';
 import { CommerceLayout } from '@/components/CommerceLayout';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
+import { CompanyProvider } from '@/context/CompanyContext';
 import { AdminBillingPage } from '@/pages/admin/AdminBillingPage';
 import { AdminCommercesPage } from '@/pages/admin/AdminCommercesPage';
+import { AdminCompanyPage } from '@/pages/admin/AdminCompanyPage';
 import { AdminCurrentAccountsPage } from '@/pages/admin/AdminCurrentAccountsPage';
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage';
 import { AdminDistributionPage } from '@/pages/admin/AdminDistributionPage';
@@ -46,6 +48,7 @@ const AdminIndexLanding: React.FC = () => {
   if (canAny(['stock_purchases:read'])) return <Navigate to="/admin/facturacion" replace />;
   if (canAny(['profiles:read'])) return <Navigate to="/admin/perfiles" replace />;
   if (canAny(['users:read'])) return <Navigate to="/admin/usuarios" replace />;
+  if (canAny(['company:update'])) return <Navigate to="/admin/empresa" replace />;
 
   return (
     <ActionRoute anyOf={['orders:read_all', 'accounting:read', 'commerces:read']}>
@@ -56,9 +59,10 @@ const AdminIndexLanding: React.FC = () => {
 
 export function App() {
   return (
-    <AuthProvider>
-      <CartProvider>
-        <BrowserRouter>
+    <CompanyProvider>
+      <AuthProvider>
+        <CartProvider>
+          <BrowserRouter>
           <Routes>
             {/* Public Landing */}
             <Route path="/" element={<LandingPage />} />
@@ -195,6 +199,14 @@ export function App() {
                   </ActionRoute>
                 }
               />
+              <Route
+                path="empresa"
+                element={
+                  <ActionRoute anyOf={['company:update']}>
+                    <AdminCompanyPage />
+                  </ActionRoute>
+                }
+              />
             </Route>
 
             {/* Fallback */}
@@ -203,6 +215,7 @@ export function App() {
         </BrowserRouter>
       </CartProvider>
     </AuthProvider>
+    </CompanyProvider>
   );
 }
 

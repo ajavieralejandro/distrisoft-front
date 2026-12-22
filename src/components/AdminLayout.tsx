@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Boxes,
+  Building2,
   Database,
   LayoutDashboard,
   LogOut,
@@ -18,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useCompany } from '@/context/CompanyContext';
 
 type SidebarNavItem = {
   to: string;
@@ -100,10 +102,18 @@ const SECURITY_NAV_ITEMS: SidebarNavItem[] = [
     end: false,
     requiredAny: ['users:read'],
   },
+  {
+    to: '/admin/empresa',
+    label: 'Mi Distribuidora',
+    icon: <Building2 className="w-5 h-5" />,
+    end: false,
+    requiredAny: ['company:update'],
+  },
 ];
 
 export const AdminLayout: React.FC = () => {
   const { user, isAdmin, canAny, logout } = useAuth();
+  const { company } = useCompany();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -169,8 +179,10 @@ export const AdminLayout: React.FC = () => {
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center text-white shadow-md shadow-teal-500/20">
               <Boxes className="w-5 h-5" />
             </div>
-            <div>
-              <span className="text-lg font-black tracking-tight text-white">Distrisoft</span>
+            <div className="min-w-0">
+              <span className="block text-base font-black tracking-tight text-white truncate max-w-[145px]">
+                {company.tradeName}
+              </span>
               <span className="block text-[10px] font-bold text-teal-400 tracking-wider uppercase truncate max-w-[140px]">
                 {profileBadge}
               </span>
@@ -244,7 +256,7 @@ export const AdminLayout: React.FC = () => {
             </button>
             <div>
               <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Distrisoft · {profileBadge}
+                {company.tradeName} · {profileBadge}
               </span>
               <h2 className="text-base font-bold text-slate-800 leading-tight">
                 Consola de Administración

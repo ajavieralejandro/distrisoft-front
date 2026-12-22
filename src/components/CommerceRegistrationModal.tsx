@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Building2, CheckCircle2, ChevronRight, Loader2, Sparkles, Store } from 'lucide-react';
 import { Modal } from '@/components/Modal';
+import { useCompany } from '@/context/CompanyContext';
 import { services } from '@/services';
 
 type CommerceRegistrationModalProps = {
@@ -12,6 +13,7 @@ export const CommerceRegistrationModal: React.FC<CommerceRegistrationModalProps>
   isOpen,
   onClose,
 }) => {
+  const { company } = useCompany();
   const [formData, setFormData] = useState({
     tradeName: '',
     businessName: '',
@@ -96,7 +98,11 @@ export const CommerceRegistrationModal: React.FC<CommerceRegistrationModalProps>
     <Modal
       isOpen={isOpen}
       onClose={handleReset}
-      title={registeredCommerce ? '¡Comercio Registrado con Éxito!' : 'Sumá tu Comercio a Distrisoft'}
+      title={
+        registeredCommerce
+          ? '¡Comercio Registrado con Éxito!'
+          : `Sumá tu Comercio a ${company.tradeName}`
+      }
       subtitle={
         registeredCommerce
           ? 'Tu cuenta ha sido dada de alta en nuestra red mayorista'

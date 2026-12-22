@@ -13,9 +13,11 @@ import {
 } from 'lucide-react';
 import { getDefaultApiBaseUrl } from '@/config';
 import { useAuth } from '@/context/AuthContext';
+import { useCompany } from '@/context/CompanyContext';
 
 export const LoginPage: React.FC = () => {
   const { user, login, isAuthenticated, isAdmin } = useAuth();
+  const { company } = useCompany();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -86,7 +88,7 @@ export const LoginPage: React.FC = () => {
               <Boxes className="w-7 h-7" />
             </div>
             <h2 className="text-2xl font-black text-slate-900 tracking-tight">
-              Distrisoft Panel
+              {company.tradeName}
             </h2>
             <p className="text-xs text-slate-500 mt-1 font-medium">
               Acceso a la plataforma mayorista y portal de clientes

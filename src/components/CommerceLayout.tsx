@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
+import { useCompany } from '@/context/CompanyContext';
 import { services } from '@/services';
 import type { Commerce } from '@/types';
 
@@ -26,6 +27,7 @@ type CommerceLayoutProps = {
 export const CommerceLayout: React.FC<CommerceLayoutProps> = () => {
   const { user, logout } = useAuth();
   const { totalItems } = useCart();
+  const { company } = useCompany();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commerce, setCommerce] = useState<Commerce | null>(null);
@@ -90,7 +92,7 @@ export const CommerceLayout: React.FC<CommerceLayoutProps> = () => {
                 </div>
                 <div>
                   <span className="text-base font-extrabold text-slate-900 tracking-tight">
-                    Distrisoft
+                    {company.tradeName}
                   </span>
                   <span className="hidden sm:inline-block ml-2 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase bg-teal-50 text-teal-700 border border-teal-200/80 rounded-md">
                     Portal Clientes

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
+import { useCompany } from '@/context/CompanyContext';
 import { formatMoney } from '@/lib/money';
 import { services } from '@/services';
 import type { Commerce } from '@/types';
@@ -23,6 +24,7 @@ import type { Commerce } from '@/types';
 export const PortalCartPage: React.FC = () => {
   const { user } = useAuth();
   const { items, updateQuantity, removeItem, clearCart, totalItems, totalAmount } = useCart();
+  const { company } = useCompany();
   const navigate = useNavigate();
   const { commerce } = useOutletContext<{ commerce: Commerce | null }>();
 
@@ -339,6 +341,33 @@ export const PortalCartPage: React.FC = () => {
               </div>
             )}
 
+            {/* Pickup depot info when PICKUP */}
+            {deliveryMode === 'PICKUP' &&
+              (company.address.trim() ||
+                company.city.trim() ||
+                company.businessHours.trim() ||
+                company.phone.trim()) && (
+                <div className="p-3.5 bg-teal-50/60 border border-teal-200/80 rounded-2xl text-xs text-slate-700 space-y-1">
+                  <p className="font-bold text-teal-900">Datos para retiro en depósito</p>
+                  {(company.address.trim() || company.city.trim()) && (
+                    <p>
+                      <span className="font-semibold">Dirección:</span>{' '}
+                      {[company.address.trim(), company.city.trim()].filter(Boolean).join(', ')}
+                    </p>
+                  )}
+                  {company.businessHours.trim() && (
+                    <p>
+                      <span className="font-semibold">Horarios:</span> {company.businessHours.trim()}
+                    </p>
+                  )}
+                  {company.phone.trim() && (
+                    <p>
+                      <span className="font-semibold">Contacto:</span> {company.phone.trim()}
+                    </p>
+                  )}
+                </div>
+              )}
+
             {/* Notes */}
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
@@ -434,6 +463,50 @@ export const PortalCartPage: React.FC = () => {
                 </div>
               </label>
             </div>
+
+            {paymentMethod === 'TRANSFER' &&
+              (company.bankName.trim() ||
+                company.bankAccountHolder.trim() ||
+                company.bankCbuCvu.trim() ||
+                company.bankAlias.trim()) && (
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-700 space-y-1">
+                  <p className="font-bold text-slate-900 mb-1">Datos para transferir</p>
+                  {company.bankName.trim() && (
+                    <p>
+                      <span className="text-slate-500">Banco:</span>{' '}
+                      <span className="font-semibold">{company.bankName.trim()}</span>
+                    </p>
+                  )}
+                  {(company.bankAccountHolder.trim() || company.businessName.trim()) && (
+                    <p>
+                      <span className="text-slate-500">Titular:</span>{' '}
+                      <span className="font-semibold">
+                        {company.bankAccountHolder.trim() || company.businessName.trim()}
+                      </span>
+                    </p>
+                  )}
+                  {company.taxId.trim() && (
+                    <p>
+                      <span className="text-slate-500">CUIT:</span>{' '}
+                      <span className="font-mono font-semibold">{company.taxId.trim()}</span>
+                    </p>
+                  )}
+                  {company.bankCbuCvu.trim() && (
+                    <p>
+                      <span className="text-slate-500">CBU / CVU:</span>{' '}
+                      <span className="font-mono font-semibold">{company.bankCbuCvu.trim()}</span>
+                    </p>
+                  )}
+                  {company.bankAlias.trim() && (
+                    <p>
+                      <span className="text-slate-500">Alias:</span>{' '}
+                      <span className="font-mono font-bold text-teal-700">
+                        {company.bankAlias.trim()}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              )}
           </div>
 
           {/* Summary Card */}
