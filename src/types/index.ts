@@ -1,5 +1,7 @@
 export type AppProfile = 'ADMIN' | 'COMMERCE' | 'DRIVER';
 
+export type AppWorkspace = 'ADMIN' | 'SALES' | 'COMMERCE' | 'DRIVER';
+
 export type ProductUnit = 'UNIT' | 'PACK' | 'BOX';
 
 export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CARD';

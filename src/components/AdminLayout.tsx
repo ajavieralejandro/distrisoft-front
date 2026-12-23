@@ -112,7 +112,7 @@ const SECURITY_NAV_ITEMS: SidebarNavItem[] = [
 ];
 
 export const AdminLayout: React.FC = () => {
-  const { user, isAdmin, canAny, logout } = useAuth();
+  const { user, workspace, isAdmin, canAny, logout } = useAuth();
   const { company } = useCompany();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -129,6 +129,10 @@ export const AdminLayout: React.FC = () => {
 
   if (!user || !isAdmin) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (workspace === 'SALES') {
+    return <Navigate to="/ventas" replace />;
   }
 
   const handleLogout = async () => {

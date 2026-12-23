@@ -18,7 +18,7 @@ const NAV_LINKS = [
 export const Navbar: React.FC<NavbarProps> = ({ onOpenRegisterModal }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const { isAuthenticated, isAdmin } = useAuth();
+  const { isAuthenticated, isAdmin, isSales } = useAuth();
   const { company } = useCompany();
   const navigate = useNavigate();
 
@@ -73,7 +73,15 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegisterModal }) => {
             </button>
 
             {isAuthenticated ? (
-              isAdmin ? (
+              isSales ? (
+                <button
+                  onClick={() => navigate('/ventas')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4 text-emerald-100" />
+                  Portal ventas
+                </button>
+              ) : isAdmin ? (
                 <button
                   onClick={() => navigate('/admin')}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold bg-stone-900 hover:bg-stone-800 text-white transition-colors cursor-pointer"
@@ -146,11 +154,25 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegisterModal }) => {
               Registrar mi comercio
             </button>
             <Link
-              to={isAuthenticated ? (isAdmin ? '/admin' : '/portal') : '/login'}
+              to={
+                isAuthenticated
+                  ? isSales
+                    ? '/ventas'
+                    : isAdmin
+                      ? '/admin'
+                      : '/portal'
+                  : '/login'
+              }
               onClick={() => setMobileMenuOpen(false)}
               className="w-full py-3 px-4 text-center text-sm font-bold bg-stone-900 text-white rounded-full"
             >
-              {isAuthenticated ? (isAdmin ? 'Ir al panel admin' : 'Ir a mi portal') : 'Ingresar'}
+              {isAuthenticated
+                ? isSales
+                  ? 'Ir al portal de ventas'
+                  : isAdmin
+                    ? 'Ir al panel admin'
+                    : 'Ir a mi portal'
+                : 'Ingresar'}
             </Link>
           </div>
         </div>

@@ -8,12 +8,93 @@ import {
   setAuthTokens,
 } from '@/api/http';
 import { STORAGE_KEYS } from '@/config';
-import type { AppProfile, SessionProfileMeta, SessionUser } from '@/types';
+import type {
+  AppProfile,
+  AppWorkspace,
+  SessionProfileMeta,
+  SessionUser,
+} from '@/types';
+
+const ADMIN_CONSOLE_ONLY_ACTIONS: readonly string[] = [
+  'accounting:read',
+  'accounting:export',
+  'stock_purchases:read',
+  'stock_purchases:create',
+  'stock_purchases:create_bulk',
+  'products:read_cost',
+  'products:create',
+  'products:update',
+  'products:update_stock',
+  'products:update_visibility',
+  'products:delete',
+  'products:bulk_action',
+  'products:excel_import',
+  'products:excel_export',
+  'categories:create',
+  'categories:update',
+  'categories:delete',
+  'payments:create_all',
+  'current_account:read_all',
+  'current_account:read_detail',
+  'current_account:register_payment',
+  'current_account:create_adjustment',
+  'current_account:update_credit_limit',
+  'delivery:read_pool',
+  'delivery:read_stock_transit',
+  'delivery:trips_read_all',
+  'delivery:trips_create',
+  'delivery:vehicles_read',
+  'delivery:vehicles_manage',
+  'delivery:drivers_manage',
+  'profiles:read',
+  'profiles:manage',
+  'users:read',
+  'users:manage',
+  'company:update',
+];
+
+export function resolveWebWorkspace(
+  user: SessionUser | null,
+): AppWorkspace | null {
+  if (!user) return null;
+  if (user.profile === 'COMMERCE') return 'COMMERCE';
+  if (user.profile === 'DRIVER') return 'DRIVER';
+
+  const isSystemAdmin = user.profileMeta
+    ? user.profileMeta.code === 'SYSTEM_ADMIN' && user.profileMeta.isSystem
+    : user.actions === undefined;
+  if (isSystemAdmin) return 'ADMIN';
+
+  if (user.profileMeta?.code === 'SYSTEM_SALES') {
+    return 'SALES';
+  }
+
+  if (user.actions) {
+    const actionSet = new Set(user.actions);
+    const hasAdminOnlyAction = ADMIN_CONSOLE_ONLY_ACTIONS.some((action) =>
+      actionSet.has(action),
+    );
+    if (!hasAdminOnlyAction) {
+      return 'SALES';
+    }
+  }
+
+  return 'ADMIN';
+}
+
+export function homeRouteForWorkspace(workspace: AppWorkspace | null): string {
+  if (workspace === 'SALES') return '/ventas';
+  if (workspace === 'ADMIN') return '/admin';
+  if (workspace === 'COMMERCE') return '/portal';
+  return '/login';
+}
 
 type AuthContextType = {
   user: SessionUser | null;
+  workspace: AppWorkspace | null;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  isSales: boolean;
   isSystemAdmin: boolean;
   actions: readonly string[];
   can: (action: string) => boolean;
@@ -175,7 +256,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const currentToken = getAuthToken();
   const hasValidToken = Boolean(currentToken) && !currentToken?.startsWith('demo-');
   const isAuthenticated = Boolean(user) && hasValidToken;
+  const workspace = isAuthenticated ? resolveWebWorkspace(user) : null;
   const isAdmin = user?.profile === 'ADMIN' && hasValidToken;
+  const isSales = workspace === 'SALES';
 
   const isSystemAdmin = Boolean(
     isAdmin &&
@@ -220,8 +303,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider
       value={{
         user,
+        workspace,
         isAuthenticated,
         isAdmin,
+        isSales,
         isSystemAdmin,
         actions,
         can,

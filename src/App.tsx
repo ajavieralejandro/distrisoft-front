@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ActionRoute } from '@/components/ActionRoute';
 import { AdminLayout } from '@/components/AdminLayout';
 import { CommerceLayout } from '@/components/CommerceLayout';
+import { SalesLayout } from '@/components/SalesLayout';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
 import { CompanyProvider } from '@/context/CompanyContext';
@@ -28,6 +29,8 @@ import { PortalCartPage } from '@/pages/portal/PortalCartPage';
 import { PortalCatalogPage } from '@/pages/portal/PortalCatalogPage';
 import { PortalOrdersPage } from '@/pages/portal/PortalOrdersPage';
 import { PortalProfilePage } from '@/pages/portal/PortalProfilePage';
+import { SalesCatalogPage } from '@/pages/sales/SalesCatalogPage';
+import { SalesHomePage } from '@/pages/sales/SalesHomePage';
 
 const AdminIndexLanding: React.FC = () => {
   const { canAny } = useAuth();
@@ -84,6 +87,36 @@ export function App() {
 
             {/* Legacy redirect for /commerce */}
             <Route path="/commerce/*" element={<Navigate to="/portal" replace />} />
+
+            {/* Sales (Encargado de Ventas) Independent Portal */}
+            <Route path="/ventas" element={<SalesLayout />}>
+              <Route index element={<SalesHomePage />} />
+              <Route
+                path="pedidos"
+                element={
+                  <ActionRoute anyOf={['orders:read_all']}>
+                    <AdminOrdersPage />
+                  </ActionRoute>
+                }
+              />
+              <Route
+                path="comercios"
+                element={
+                  <ActionRoute anyOf={['commerces:read']}>
+                    <AdminCommercesPage />
+                  </ActionRoute>
+                }
+              />
+              <Route
+                path="catalogo"
+                element={
+                  <ActionRoute anyOf={['catalog:read']}>
+                    <SalesCatalogPage />
+                  </ActionRoute>
+                }
+              />
+            </Route>
+            <Route path="/sales/*" element={<Navigate to="/ventas" replace />} />
 
             {/* Admin Protected Routes */}
             <Route path="/admin" element={<AdminLayout />}>

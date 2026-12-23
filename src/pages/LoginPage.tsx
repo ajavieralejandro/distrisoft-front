@@ -12,11 +12,15 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { getDefaultApiBaseUrl } from '@/config';
-import { useAuth } from '@/context/AuthContext';
+import {
+  homeRouteForWorkspace,
+  resolveWebWorkspace,
+  useAuth,
+} from '@/context/AuthContext';
 import { useCompany } from '@/context/CompanyContext';
 
 export const LoginPage: React.FC = () => {
-  const { user, login, isAuthenticated, isAdmin } = useAuth();
+  const { user, workspace, login, isAuthenticated } = useAuth();
   const { company } = useCompany();
   const navigate = useNavigate();
 
@@ -26,16 +30,12 @@ export const LoginPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Redirección automática según el perfil de sesión
+  // Redirección automática según el perfil/workspace de sesión
   React.useEffect(() => {
-    if (isAuthenticated) {
-      if (isAdmin) {
-        navigate('/admin', { replace: true });
-      } else if (user?.profile === 'COMMERCE') {
-        navigate('/portal', { replace: true });
-      }
+    if (isAuthenticated && workspace && workspace !== 'DRIVER') {
+      navigate(homeRouteForWorkspace(workspace), { replace: true });
     }
-  }, [isAuthenticated, isAdmin, user, navigate]);
+  }, [isAuthenticated, workspace, user, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,12 +49,11 @@ export const LoginPage: React.FC = () => {
     setIsLoading(true);
     try {
       const sessionUser = await login(email.trim(), password);
-      if (sessionUser.profile === 'ADMIN') {
-        navigate('/admin');
-      } else if (sessionUser.profile === 'COMMERCE') {
-        navigate('/portal');
-      } else if (sessionUser.profile === 'DRIVER') {
+      const targetWorkspace = resolveWebWorkspace(sessionUser);
+      if (targetWorkspace === 'DRIVER') {
         setError('Las cuentas de repartidor se utilizan desde la aplicación móvil de Distrisoft.');
+      } else if (targetWorkspace) {
+        navigate(homeRouteForWorkspace(targetWorkspace));
       }
     } catch (err: any) {
       setError(err?.message || 'Error al iniciar sesión. Verificá tus credenciales.');
